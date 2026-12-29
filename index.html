@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-reduce-motion="false">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <!--
+    Content-Security-Policy (meta delivery).
+    - scripts: only 'self' + jsDelivr (the exact host js/auth.js imports @supabase/supabase-js from)
+    - connections: only 'self' + Supabase REST/Realtime (the saved T3 Server URL is intentionally not whitelisted)
+    - frame-ancestors is NOT listed here: browsers ignore it in <meta> (Chrome logs an error), so clickjacking
+      protection must be sent as a real HTTP header by the host — see README.md "Security notes".
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#04060b">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="TIMBUKTU — a private, mobile-first remote control for T3 Code on DESKTOP-K0O2CC5.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TIMBUKTU">
+  <title>TIMBUKTU — Remote T3 Code Console</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iMjglIiBjeT0iMTglIiByPSI5NSUiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzE1MjQ1MiIvPjxzdG9wIG9mZnNldD0iLjU1IiBzdG9wLWNvbG9yPSIjMDgwZDFjIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDQwNjBiIi8+PC9yYWRpYWxHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9ImJsdWUiIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBzdG9wLWNvbG9yPSIjNUI4NEZGIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDA0NEZGIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9InNpbHZlciIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIHN0b3AtY29sb3I9IiNGNUY2RjgiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM5Q0EzQUYiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjExMiIgZmlsbD0idXJsKCNiZykiLz48Y2lyY2xlIGN4PSIyNTYiIGN5PSIyNTYiIHI9IjE3NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRDFENURCIiBzdHJva2Utb3BhY2l0eT0iLjE0IiBzdHJva2Utd2lkdGg9IjMiLz48ZWxsaXBzZSBjeD0iMjU2IiBjeT0iMjU2IiByeD0iMTkwIiByeT0iNzgiIHRyYW5zZm9ybT0icm90YXRlKC0yOCAyNTYgMjU2KSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2JsdWUpIiBzdHJva2Utd2lkdGg9IjE2IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1kYXNoYXJyYXk9IjY5MCAyNjAiLz48Y2lyY2xlIGN4PSI0MjAiIGN5PSIxNDgiIHI9IjI2IiBmaWxsPSIjRDYwMDJBIi8+PGNpcmNsZSBjeD0iNDIwIiBjeT0iMTQ4IiByPSI0MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRDYwMDJBIiBzdHJva2Utb3BhY2l0eT0iLjM1IiBzdHJva2Utd2lkdGg9IjYiLz48cGF0aCBkPSJNMTY2IDE4MEgzNDZNMjU2IDE4MFYzNTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNzaWx2ZXIpIiBzdHJva2Utd2lkdGg9IjQwIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48Y2lyY2xlIGN4PSIyNTYiIGN5PSIxODAiIHI9IjIwIiBmaWxsPSIjRDFENURCIi8+PC9zdmc+">
+</head>
+<body class="is-booting" data-view="auth">
+
+  <a class="skip-link" href="#main-content" data-i18n="a11y.skip">Skip to content</a>
+
+  <!-- Ambient atmosphere: CSS gradients, blur blobs and a lightweight star canvas -->
+  <div class="ambient" aria-hidden="true">
+    <span class="ambient-blob blob-blue"></span>
+    <span class="ambient-blob blob-ruby"></span>
+    <span class="ambient-grid"></span>
+    <span class="ambient-grain"></span>
+  </div>
+  <canvas id="ambient-canvas" class="ambient-canvas" aria-hidden="true"></canvas>
+
+  <!-- Inline icon sprite (no external icon library, works fully offline) -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <defs>
+      <linearGradient id="g-logo-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#14224d"/>
+        <stop offset="1" stop-color="#050811"/>
+      </linearGradient>
+      <linearGradient id="g-blue" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#6f93ff"/>
+        <stop offset="1" stop-color="#0044ff"/>
+      </linearGradient>
+      <linearGradient id="g-silver" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f5f6f8"/>
+        <stop offset="1" stop-color="#9ca3af"/>
+      </linearGradient>
+    </defs>
+
+    <symbol id="mark-logo" viewBox="0 0 40 40">
+      <rect x="1" y="1" width="38" height="38" rx="12" fill="url(#g-logo-bg)"/>
+      <rect x="1.5" y="1.5" width="37" height="37" rx="11.5" fill="none" stroke="#d1d5db" stroke-opacity=".18"/>
+      <ellipse cx="20" cy="20" rx="15.5" ry="5.8" transform="rotate(-28 20 20)" fill="none" stroke="url(#g-blue)" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="58 14"/>
+      <circle cx="32.5" cy="10.5" r="2.7" fill="#d6002a"/>
+      <path d="M12.5 14h15M20 14v14" fill="none" stroke="url(#g-silver)" stroke-width="3.4" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="13.5" rx="2.5"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.6"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5H3.5L6 15.4A8.5 8.5 0 1 1 20.5 11.5Z"/><path d="M8 10h8M8 13.5h5"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9L11 3Z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-2.8 8.2-7 10-4.2-1.8-7-5.5-7-10V6l7-3Z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V8a4 4 0 0 1 8 0v2M12 14v2.5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7Z"/></symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="M21 11.5l-8.5 8.5a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" stroke-width="2.6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7V5Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-git-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 4-6 3-12 4"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6V3Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-file-code" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6V3Z"/><path d="M14 3v5h5M10.5 12.5L8.5 15l2 2.5M14 12.5l2 2.5-2 2.5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a16.8 16.8 0 0 1-2.7 3.4M6.2 7.7A16 16 0 0 0 2.5 12S6 18 12 18c1.2 0 2.4-.2 3.4-.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3Z"/><path d="M12 9v5M12 17h.01"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4M4 4v4h4M4 13a8 8 0 0 0 14.6 4M20 20v-4h-4"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8Z"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a15 15 0 0 1 19 0M5.5 12.5a10.5 10.5 0 0 1 13 0M8.7 16a5.8 5.8 0 0 1 6.6 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  </svg>
+
+  <!-- First-paint splash while language, demo flag and any Supabase session are restored -->
+  <div id="boot-splash" class="boot-splash" role="status" aria-live="polite">
+    <div class="boot-mark">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><use href="#mark-logo"></use></svg>
+      <span class="boot-ring"></span>
+    </div>
+    <span class="boot-name">TIMBUKTU</span>
+    <span class="boot-text" data-i18n="boot.loading">Opening your console…</span>
+  </div>
+
+  <!-- Shared glass top bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" aria-label="TIMBUKTU">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><use href="#mark-logo"></use></svg>
+        <span class="brand-copy">
+          <span class="brand-name">TIMBUKTU</span>
+          <span class="brand-sub" data-i18n="brand.sub">REMOTE CONSOLE</span>
+        </span>
+      </div>
+      <div class="topbar-actions">
+        <span class="topbar-device" id="topbar-device" hidden>
+          <span class="status-dot"></span>
+          <span class="mono" dir="ltr">DESKTOP-K0O2CC5</span>
+        </span>
+        <button id="lang-toggle" class="lang-toggle" type="button" aria-label="Switch language">
+          <svg class="icon icon-xs" aria-hidden="true"><use href="#i-globe"></use></svg>
+          <span class="lang-opt" data-lang-opt="en">EN</span>
+          <span class="lang-sep" aria-hidden="true">/</span>
+          <span class="lang-opt" data-lang-opt="ar">ع</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="app-main">
+
+    <!-- ============================== AUTH ============================== -->
+    <section class="view auth-view" data-view="auth" aria-labelledby="auth-heading">
+      <div class="container auth-grid">
+
+        <div class="auth-copy">
+          <span class="eyebrow">
+            <span class="eyebrow-dot"></span>
+            <span data-i18n="auth.eyebrow">REMOTE CODE CONSOLE</span>
+          </span>
+          <h1 id="auth-heading" class="display-title">
+            <span data-i18n="auth.title.line1">Your desktop,</span><br>
+            <span class="text-gradient" data-i18n="auth.title.line2">in your pocket.</span>
+          </h1>
+          <p class="lede" data-i18n="auth.lede">TIMBUKTU is your private remote for T3 Code on DESKTOP-K0O2CC5. Steer chats, watch agents, and grab files — from anywhere.</p>
+        </div>
+
+        <section class="auth-panel glass-card" aria-labelledby="auth-panel-heading">
+          <div class="panel-orb" aria-hidden="true"></div>
+          <div class="panel-top">
+            <span class="chip chip-sapphire">
+              <svg class="icon icon-xs" aria-hidden="true"><use href="#i-lock"></use></svg>
+              <span data-i18n="auth.chip.secure">SECURE ACCESS</span>
+            </span>
+            <h2 id="auth-panel-heading" data-i18n="auth.panel.title">Sign in to TIMBUKTU</h2>
+            <p data-i18n="auth.panel.sub">One account. Your desktop, one tap away.</p>
+          </div>
+
+          <div id="auth-notice" class="notice" role="status" hidden></div>
+
+          <div class="oauth-stack">
+            <button class="btn-oauth btn-google" type="button" data-provider="google">
+              <span class="oauth-icon">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                  <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+                  <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+                </svg>
+              </span>
+              <span class="oauth-label" data-i18n="auth.google">Continue with Google</span>
+              <svg class="icon icon-sm dir-flip oauth-arrow" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </button>
+
+            <button class="btn-oauth" type="button" data-provider="github">
+              <span class="oauth-icon oauth-icon-dark">
+                <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false">
+                  <path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+                </svg>
+              </span>
+              <span class="oauth-label" data-i18n="auth.github">Continue with GitHub</span>
+              <svg class="icon icon-sm dir-flip oauth-arrow" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </button>
+
+            <button class="btn-oauth" type="button" data-provider="apple">
+              <span class="oauth-icon oauth-icon-dark">
+                <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false">
+                  <path fill="currentColor" d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z"/>
+                </svg>
+              </span>
+              <span class="oauth-label" data-i18n="auth.apple">Continue with Apple</span>
+              <svg class="icon icon-sm dir-flip oauth-arrow" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </button>
+
+            <button class="btn-oauth btn-email" type="button" data-provider="email" aria-expanded="false" aria-controls="email-form">
+              <span class="oauth-icon oauth-icon-blue">
+                <svg class="icon" aria-hidden="true"><use href="#i-mail"></use></svg>
+              </span>
+              <span class="oauth-label" data-i18n="auth.email">Continue with Email</span>
+              <svg class="icon icon-sm oauth-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+            </button>
+          </div>
+
+          <form id="email-form" class="email-form" hidden novalidate>
+            <label for="auth-email" data-i18n="auth.email.label">Email address</label>
+            <div class="email-row">
+              <input id="auth-email" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" dir="ltr" placeholder="you@example.com" data-i18n-placeholder="auth.email.placeholder" required>
+              <button type="submit" id="email-submit" class="btn btn-sapphire btn-sm">
+                <span data-i18n="auth.email.submit">Send magic link</span>
+              </button>
+            </div>
+            <p class="field-hint" data-i18n="auth.email.hint">We will email you a secure sign-in link. No password needed.</p>
+          </form>
+
+          <div class="demo-row">
+            <span class="demo-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-play"></use></svg></span>
+            <div class="demo-copy">
+              <strong data-i18n="auth.demo.title">Demo Mode</strong>
+              <span data-i18n="auth.demo.sub">Preview the full interface offline with sample data.</span>
+            </div>
+            <button id="demo-toggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="Demo Mode">
+              <span class="switch-thumb"></span>
+            </button>
+          </div>
+
+          <p class="panel-foot">
+            <svg class="icon icon-xs" aria-hidden="true"><use href="#i-shield"></use></svg>
+            <span data-i18n="auth.footnote">Pairing secrets never leave this browser.</span>
+          </p>
+        </section>
+
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-stage glass-card">
+            <div class="hero-orbit">
+              <span class="hero-ring hr1"></span>
+              <span class="hero-ring hr2"></span>
+              <span class="hero-ring hr3"></span>
+              <span class="hero-track"><span class="hero-sat sat-a"></span><span class="hero-sat sat-b"></span></span>
+              <div class="hero-core glass-card">
+                <svg class="icon"><use href="#i-monitor"></use></svg>
+                <span class="status-dot"></span>
+              </div>
+              <span class="float-chip chip-a"><svg class="icon icon-xs"><use href="#i-chat"></use></svg><span data-i18n="tab.chats">Chats</span></span>
+              <span class="float-chip chip-b"><svg class="icon icon-xs"><use href="#i-sparkles"></use></svg><span data-i18n="tab.agents">Agents</span></span>
+              <span class="float-chip chip-c"><svg class="icon icon-xs"><use href="#i-folder"></use></svg><span data-i18n="tab.files">Files</span></span>
+            </div>
+            <div class="hero-tag">
+              <span class="status-dot"></span>
+              <span class="mono" dir="ltr">DESKTOP-K0O2CC5</span>
+              <span class="hero-tag-pill" data-i18n="hero.tag">T3 HOST</span>
+            </div>
+          </div>
+          <ul class="hero-features">
+            <li>
+              <span class="feat-icon"><svg class="icon icon-sm"><use href="#i-shield"></use></svg></span>
+              <div><strong data-i18n="auth.feature1.title">Local-first pairing</strong><span data-i18n="auth.feature1.sub">Server URL and token stay in this browser.</span></div>
+            </li>
+            <li>
+              <span class="feat-icon feat-icon-ruby"><svg class="icon icon-sm"><use href="#i-sparkles"></use></svg></span>
+              <div><strong data-i18n="auth.feature2.title">One dock, full control</strong><span data-i18n="auth.feature2.sub">Chats, agents, and files from DESKTOP-K0O2CC5.</span></div>
+            </li>
+            <li>
+              <span class="feat-icon feat-icon-silver"><svg class="icon icon-sm"><use href="#i-smartphone"></use></svg></span>
+              <div><strong data-i18n="auth.feature3.title">Installable PWA</strong><span data-i18n="auth.feature3.sub">Add TIMBUKTU to your home screen in seconds.</span></div>
+            </li>
+          </ul>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ============================== DEVICE PICKER ============================== -->
+    <section class="view picker-view" data-view="picker" hidden aria-labelledby="picker-heading">
+      <div class="container picker-wrap">
+        <header class="page-head">
+          <div class="page-head-copy">
+            <span class="eyebrow">
+              <span class="eyebrow-dot"></span>
+              <span data-i18n="picker.eyebrow">DEVICE PICKER</span>
+            </span>
+            <h1 id="picker-heading" class="page-title" data-i18n="picker.title">Choose your desktop.</h1>
+            <p class="lede-sm" data-i18n="picker.sub">Select the machine running your T3 Code server. One tap opens a private link.</p>
+          </div>
+          <div class="user-chip glass-card">
+            <span class="avatar" id="picker-avatar" aria-hidden="true">D</span>
+            <span class="user-chip-copy">
+              <strong id="picker-user-name">Demo Explorer</strong>
+              <span id="picker-user-email" dir="ltr">demo@local.preview</span>
+            </span>
+            <span id="picker-mode-pill" class="mode-pill mode-demo">Demo</span>
+          </div>
+        </header>
+
+        <div class="picker-grid">
+          <article class="device-stage glass-card" aria-labelledby="device-name">
+            <div class="stage-glow" aria-hidden="true"></div>
+            <div class="stage-topline">
+              <span class="status-chip status-running"><i></i><span data-i18n="picker.device.ready">Ready</span></span>
+              <span class="stage-code mono" dir="ltr">NODE 01 · T3 CODE</span>
+            </div>
+
+            <div class="radar" aria-hidden="true">
+              <span class="radar-ring rr1"></span>
+              <span class="radar-ring rr2"></span>
+              <span class="radar-ring rr3"></span>
+              <span class="radar-axis axis-x"></span>
+              <span class="radar-axis axis-y"></span>
+              <span class="radar-sweep"></span>
+              <span class="radar-orbit"><span class="radar-sat"></span><span class="radar-sat radar-sat-ruby"></span></span>
+              <div class="radar-core glass-card">
+                <svg class="icon"><use href="#i-monitor"></use></svg>
+                <span class="radar-ping"></span>
+              </div>
+            </div>
+
+            <div class="device-copy">
+              <span class="eyebrow eyebrow-muted" data-i18n="picker.device.label">T3 CODE HOST</span>
+              <h2 id="device-name" class="device-name" dir="ltr">DESKTOP-K0O2CC5</h2>
+              <p class="device-meta" data-i18n="picker.device.type">Windows PC · T3 Code Server</p>
+            </div>
+
+            <div class="spec-strip">
+              <span class="spec"><svg class="icon icon-xs" aria-hidden="true"><use href="#i-monitor"></use></svg><span data-i18n="picker.device.spec1">Windows host</span></span>
+              <span class="spec"><svg class="icon icon-xs" aria-hidden="true"><use href="#i-lock"></use></svg><span data-i18n="picker.device.spec2">Local token</span></span>
+              <span class="spec"><svg class="icon icon-xs" aria-hidden="true"><use href="#i-smartphone"></use></svg><span data-i18n="picker.device.spec3">PWA ready</span></span>
+            </div>
+
+            <button id="connect-btn" class="btn btn-sapphire btn-lg btn-block" type="button">
+              <span data-i18n="picker.connect">Connect to desktop</span>
+              <svg class="icon dir-flip" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </article>
+
+          <aside class="picker-aside">
+            <section class="connection-card glass-card" aria-labelledby="connection-title">
+              <button type="button" id="connection-toggle" class="connection-toggle" aria-expanded="false" aria-controls="connection-form">
+                <span class="conn-icon" aria-hidden="true"><svg class="icon"><use href="#i-link"></use></svg></span>
+                <span class="conn-copy">
+                  <strong id="connection-title" data-i18n="picker.connection.title">Connection details</strong>
+                  <span data-i18n="picker.connection.sub">Server URL &amp; pairing token</span>
+                </span>
+                <svg class="icon conn-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+              </button>
+
+              <div id="connection-form" class="connection-form" hidden>
+                <p id="connection-demo-note" class="field-hint field-hint-blue" data-i18n="picker.connection.demoNote" hidden>Demo Mode skips these fields. You can still save them for a real link later.</p>
+
+                <div class="field" id="field-url">
+                  <label for="server-url" data-i18n="picker.connection.serverLabel">T3 Code Server URL</label>
+                  <div class="input-shell">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-globe"></use></svg>
+                    <input id="server-url" name="server-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="http://desktop-k0o2cc5.local:3000" data-i18n-placeholder="picker.connection.serverPlaceholder">
+                  </div>
+                </div>
+
+                <div class="field" id="field-token">
+                  <label for="pairing-token" data-i18n="picker.connection.tokenLabel">Pairing token</label>
+                  <div class="input-shell">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-lock"></use></svg>
+                    <input id="pairing-token" name="pairing-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="Paste pairing token" data-i18n-placeholder="picker.connection.tokenPlaceholder">
+                    <button type="button" id="token-reveal" class="input-action" aria-label="Show token" aria-pressed="false">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-eye"></use></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <p id="connection-error" class="field-error" role="alert" hidden></p>
+                <p class="field-hint">
+                  <svg class="icon icon-xs" aria-hidden="true"><use href="#i-shield"></use></svg>
+                  <span data-i18n="picker.connection.hint">Stored only in this browser's localStorage. Never synced to Supabase or any server.</span>
+                </p>
+              </div>
+            </section>
+
+            <section class="security-card glass-card">
+              <span class="sec-icon" aria-hidden="true"><svg class="icon"><use href="#i-shield"></use></svg></span>
+              <h3 data-i18n="picker.security.title">Yours alone.</h3>
+              <p data-i18n="picker.security.body">TIMBUKTU keeps your server URL and pairing token on this device. Nothing is embedded in the app.</p>
+              <div class="sec-facts">
+                <div><span data-i18n="picker.security.fact1Label">Token storage</span><strong data-i18n="picker.security.fact1Value">This browser only</strong></div>
+                <div><span data-i18n="picker.security.fact2Label">Cloud sync</span><strong data-i18n="picker.security.fact2Value">Off</strong></div>
+              </div>
+            </section>
+
+            <button type="button" id="picker-signout" class="btn btn-ghost btn-block">
+              <svg class="icon dir-flip" aria-hidden="true"><use href="#i-logout"></use></svg>
+              <span id="picker-signout-label" data-i18n="picker.signout">Sign out</span>
+            </button>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== CONNECTING ============================== -->
+    <section class="view connecting-view" data-view="connecting" hidden aria-labelledby="connecting-heading">
+      <div class="connecting-wrap">
+        <div class="link-stage" aria-hidden="true">
+          <span class="link-ring lr1"></span>
+          <span class="link-ring lr2"></span>
+          <span class="link-ring lr3"></span>
+          <span class="link-axis la-x"></span>
+          <span class="link-axis la-y"></span>
+          <span class="link-orbit">
+            <span class="link-packet packet-blue"></span>
+            <span class="link-packet packet-ruby"></span>
+          </span>
+          <div class="link-core glass-card">
+            <svg viewBox="0 0 40 40"><use href="#mark-logo"></use></svg>
+            <span class="link-pulse"></span>
+          </div>
+          <span class="link-node node-phone"><svg class="icon icon-sm"><use href="#i-smartphone"></use></svg></span>
+          <span class="link-node node-lock"><svg class="icon icon-sm"><use href="#i-lock"></use></svg></span>
+        </div>
+
+        <div class="connecting-copy">
+          <span class="eyebrow">
+            <span class="eyebrow-dot"></span>
+            <span data-i18n="connect.eyebrow">OPENING PRIVATE LINK</span>
+          </span>
+          <h1 id="connecting-heading" class="connect-title">
+            <span data-i18n="connect.title">Connecting to</span>
+            <span class="text-gradient mono connect-device" dir="ltr">DESKTOP-K0O2CC5</span>
+          </h1>
+          <p class="lede-sm" data-i18n="connect.sub">Authenticating your pairing token and waking the workspace.</p>
+          <p id="connect-demo-note" class="demo-note" hidden>
+            <svg class="icon icon-xs" aria-hidden="true"><use href="#i-play"></use></svg>
+            <span data-i18n="connect.demoNote">Demo preview · simulated connection</span>
+          </p>
+        </div>
+
+        <div class="connect-meter">
+          <div class="meter-head">
+            <span id="connect-status-label" data-i18n="connect.step.1">Reaching DESKTOP-K0O2CC5</span>
+            <span id="connect-percent" class="mono" dir="ltr">0%</span>
+          </div>
+          <div class="progress-track" id="connect-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Connection progress" data-i18n-aria-label="connect.progress">
+            <span id="connect-progress-fill" class="progress-fill"></span>
+          </div>
+        </div>
+
+        <ol class="connect-steps" id="connect-steps">
+          <li data-step="0">
+            <span class="step-mark"><svg class="icon icon-xs" aria-hidden="true"><use href="#i-check"></use></svg></span>
+            <span data-i18n="connect.step.1">Reaching DESKTOP-K0O2CC5</span>
+          </li>
+          <li data-step="1">
+            <span class="step-mark"><svg class="icon icon-xs" aria-hidden="true"><use href="#i-check"></use></svg></span>
+            <span data-i18n="connect.step.2">Authenticating pairing token</span>
+          </li>
+          <li data-step="2">
+            <span class="step-mark"><svg class="icon icon-xs" aria-hidden="true"><use href="#i-check"></use></svg></span>
+            <span data-i18n="connect.step.3">Opening secure channel</span>
+          </li>
+          <li data-step="3">
+            <span class="step-mark"><svg class="icon icon-xs" aria-hidden="true"><use href="#i-check"></use></svg></span>
+            <span data-i18n="connect.step.4">Syncing your workspace</span>
+          </li>
+        </ol>
+
+        <button type="button" id="cancel-connect" class="btn btn-ghost">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-x"></use></svg>
+          <span data-i18n="connect.cancel">Cancel connection</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ============================== WORKSPACE ============================== -->
+    <section class="view workspace-view" data-view="workspace" hidden aria-label="TIMBUKTU workspace">
+      <div class="container workspace-wrap">
+        <div class="ws-statusbar">
+          <div class="ws-device">
+            <span class="ws-device-icon" aria-hidden="true"><svg class="icon"><use href="#i-monitor"></use></svg></span>
+            <div class="ws-device-copy">
+              <strong class="mono" dir="ltr">DESKTOP-K0O2CC5</strong>
+              <span class="ws-status"><i class="status-dot"></i><span id="ws-status-text">Demo link active</span></span>
+            </div>
+          </div>
+          <div class="ws-right">
+            <span id="ws-mode-pill" class="mode-pill mode-demo">Demo</span>
+            <span id="ws-avatar" class="avatar avatar-sm" aria-hidden="true">D</span>
+          </div>
+        </div>
+
+        <div id="workspace-content" class="workspace-content"></div>
+      </div>
+
+      <nav class="dock" id="dock" aria-label="Primary" data-i18n-aria-label="dock.label">
+        <span class="dock-glider" id="dock-glider" aria-hidden="true"></span>
+        <button class="dock-item is-active" type="button" data-tab="chats" aria-current="page">
+          <span class="dock-ico"><svg class="icon" aria-hidden="true"><use href="#i-chat"></use></svg></span>
+          <span class="dock-label" data-i18n="tab.chats">Chats</span>
+        </button>
+        <button class="dock-item" type="button" data-tab="agents">
+          <span class="dock-ico"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg></span>
+          <span class="dock-label" data-i18n="tab.agents">Agents</span>
+        </button>
+        <button class="dock-item" type="button" data-tab="files">
+          <span class="dock-ico"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span>
+          <span class="dock-label" data-i18n="tab.files">Files</span>
+        </button>
+        <button class="dock-item" type="button" data-tab="settings">
+          <span class="dock-ico"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg></span>
+          <span class="dock-label" data-i18n="tab.settings">Settings</span>
+        </button>
+      </nav>
+    </section>
+
+  </main>
+
+  <!-- Sheets, thread view and file preview mount here -->
+  <div id="overlay-root"></div>
+
+  <!-- Ephemeral feedback -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span class="toast-icon" id="toast-icon" aria-hidden="true"></span>
+    <span id="toast-text"></span>
+  </div>
+
+  <noscript>
+    <div class="noscript-card glass-card">
+      <h2>TIMBUKTU needs JavaScript</h2>
+      <p>Enable JavaScript in your browser to use the remote console.</p>
+    </div>
+  </noscript>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
