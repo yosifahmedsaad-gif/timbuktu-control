@@ -6,7 +6,7 @@
  * intercepted or cached. Bump CACHE_VERSION whenever the static shell changes.
  */
 const CACHE_PREFIX = "timbuktu-shell-";
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v4";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 const APP_SHELL = [
@@ -15,6 +15,8 @@ const APP_SHELL = [
   "./css/styles.css",
   "./js/config.js",
   "./js/auth.js",
+  "./js/bridge.js",
+  "./js/help-bot.js",
   "./js/app.js",
   "./manifest.json"
 ];

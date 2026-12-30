@@ -14,7 +14,9 @@ No framework, no build step, no npm install, no backend. Just static files.
 | `css/styles.css` | Complete dark glassmorphism styling, responsive mobile-first layout, RTL support, reduced-motion support |
 | `js/config.js` | Public client configuration — **empty placeholders only** |
 | `js/auth.js` | Supabase Auth adapter (Google, GitHub, Apple, Email magic link), loaded on demand |
-| `js/app.js` | All app logic: i18n, auth flow, device picker, connecting animation, 4-tab workspace, overlays, PWA hooks |
+| `js/bridge.js` | Browser client for the local TIMBUKTU Bridge (header-only Bearer pairing token, zero hardcoded secrets) |
+| `js/help-bot.js` | Built-in $0 local Guided Help Bot drawer (zero API keys, zero network calls, zero HTML-string sinks, EN/AR quick-replies + one-click Copy) |
+| `js/app.js` | All app logic: i18n, auth flow, device picker, connecting flow, 4-tab workspace (Demo + live bridge), overlays, PWA hooks |
 | `manifest.json` | PWA manifest (standalone, embedded SVG icons) |
 | `sw.js` | Service worker caching the app shell for offline use |
 | `.gitignore` | Keeps env files, secrets, keys, and local noise out of git |
@@ -89,14 +91,26 @@ To enable real auth:
 
 ---
 
-## Real mode vs. simulation — please read
+## Real mode — public setup for any developer (Tailscale Serve)
 
-This build ships the **complete interface and client-side flow**. Two parts are intentionally not wired to a live T3 Code server because no T3 API contract / bridge was provided:
+TIMBUKTU is ready for **any developer** to pair with their own local T3 Code server — no per-device CSP edits required. Demo Mode stays 100% offline with local sample data. In **Real Mode** (after signing in with Supabase), `js/bridge.js` connects to your own lightweight local Node.js bridge (`timbuktu-bridge`, zero npm dependencies, bound strictly to `127.0.0.1:3774`), which exchanges your one-time T3 Code pairing token in memory and proxies normalized Chats, Agents (providers), and project-scoped Files over your private Tailscale Serve URL (`https://<your-device>.<your-tailnet>.ts.net`).
 
-- **Connecting screen** — the progress animation is simulated in both Demo and real mode (about 3.6 s, or 0.9 s with reduced motion). The fields are validated and saved to `localStorage`, and cancelling returns you to the picker, but no real request is sent to your server URL.
-- **Workspace data** — in real mode each tab (Chats, Agents, Files) shows an honest empty state explaining that the T3 bridge is not connected yet, rather than fake data. Demo Mode is the only place sample chats, agents, and files are shown.
-
-To go live, replace the connecting simulation in `js/app.js` (see `startConnecting` / `CONNECT_DURATION_MS`) with real requests to your T3 server, and feed the workspace renderers from those responses. Everything else — auth, picker, persistence, i18n, routing, overlays, PWA — is ready.
+1. **Start the local bridge on the machine running T3 Code:**
+   ```bash
+   cd timbuktu-bridge && node server.mjs
+   ```
+   *(Windows PowerShell: `cd timbuktu-bridge; node server.mjs`)*
+2. **Expose privately over HTTPS with Tailscale Serve** (private tailnet only — **never** enable Tailscale Funnel):
+   ```bash
+   tailscale serve --bg --https=443 http://127.0.0.1:3774
+   tailscale serve status
+   ```
+   Copy your personal `https://<your-device>.<your-tailnet>.ts.net` URL — TIMBUKTU's CSP already allows `https://*.ts.net` safely without a global wildcard.
+3. **Create a least-privilege pairing token** on your T3 Code host:
+   ```bash
+   t3 auth pairing create --scope orchestration:read --scope orchestration:operate --label "TIMBUKTU"
+   ```
+4. **Connect:** sign in to TIMBUKTU, expand **Connection details**, enter your Tailscale HTTPS URL and pairing token, and tap **Connect to desktop**. Need commands on the go? Tap **Setup guide & Help** on the Device Picker, Connecting screen, or **Settings** to open the built-in **$0 Guided Help Bot** (works offline with EN/AR quick-replies and one-click Copy buttons). If your machine is offline or the pairing token expires (or the bridge restarts), TIMBUKTU stays on the connecting screen with **Retry**, **Edit connection**, and **Troubleshoot** actions.
 
 ---
 
@@ -127,7 +141,7 @@ Host the folder on any static host over **HTTPS** (GitHub Pages, Cloudflare Page
 
 - No rewrites are needed; all paths are relative.
 - Recommended headers for `sw.js`: `Cache-Control: no-cache` so shell updates are picked up.
-- After changing any file listed in `APP_SHELL`, bump `CACHE_VERSION` in `sw.js` (currently `v2`) so returning visitors get the new shell.
+- After changing any file listed in `APP_SHELL`, bump `CACHE_VERSION` in `sw.js` (currently `v4`) so returning visitors get the new shell.
 - The service worker caches same-origin static files and passes cross-origin requests (such as the optional Supabase SDK) straight through to the network. Navigation (`/` and `/index.html`) is network-first with an offline fallback to the cached shell. Auth surfaces (`/auth/`), redirected requests, OAuth/OIDC callback URLs (`access_token=`, `code=`) and `js/config.js` are never intercepted or cached — they always go straight to the network.
 
 ### Install on your phone
@@ -154,13 +168,15 @@ Ignores `.env*`, private keys and certificates, `secrets/`, `credentials.json`, 
 
 ## Security notes
 
-- **Content-Security-Policy** (`index.html`, meta): `default-src 'self'`; scripts only from `'self'` and `https://cdn.jsdelivr.net` (the exact host `js/auth.js` imports the Supabase JS SDK from); connections only to `'self'` and `https://*.supabase.co` / `wss://*.supabase.co`; images `'self' data: blob:`; no `'unsafe-inline'` for scripts or styles. Inline `style="…"` attributes are avoided in generated markup — dynamic widths are applied through the CSSOM (`element.style.*`), which CSP does not block. The saved T3 Server URL is deliberately **not** whitelisted because this static shell never sends requests to it; amend `connect-src` deliberately if/when a real bridge is wired.
+- **Content-Security-Policy** (`index.html`, meta): `default-src 'self'`; scripts only from `'self'` and `https://cdn.jsdelivr.net` (the exact host `js/auth.js` imports the Supabase JS SDK from); connections only to `'self'`, `https://*.supabase.co` / `wss://*.supabase.co`, and `https://*.ts.net` (private Tailscale Serve HTTPS endpoints for any developer — no global `*` wildcard and no `127.0.0.1:3773`); images `'self' data: blob:`; no `'unsafe-inline'` for scripts or styles. Inline `style="…"` attributes are avoided in generated markup — dynamic widths are applied through the CSSOM (`element.style.*`), which CSP does not block.
+- **Zero-cost Guided Help Bot (`js/help-bot.js`):** runs 100% locally with zero API keys, zero network requests, and zero HTML-string DOM sinks (constructs every element with `document.createElement` and `textContent`).
+- **Bridge CORS & auth:** `timbuktu-bridge` binds strictly to `127.0.0.1:3774`, allows only the exact `https://yosifahmedsaad-gif.github.io` origin (plus `Access-Control-Allow-Private-Network: true` only on verified allow-listed preflights for Tailscale CGNAT access), requires `Authorization: Bearer <pairing-token>` on every `/api/*` route (tokens in query strings are rejected), and keeps the exchanged T3 access token in memory only.
 - **Referrer:** `<meta name="referrer" content="strict-origin-when-cross-origin">` keeps OAuth callback query strings (`?code=…`) out of outbound `Referer` headers.
 - **Clickjacking:** `frame-ancestors` is intentionally **not** in the meta CSP — browsers ignore it in `<meta>` (Chrome logs a console error for the ignored directive), so the page stays free of console errors. Configure `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` as real **HTTP headers** at your host / reverse proxy for clickjacking protection.
 - **Server URL rule:** `https://` anywhere (no embedded credentials), or `http://` only for loopback hosts (`localhost`, `127.0.0.1`, `[::1]`). Previously saved non-loopback `http://…` URLs are rejected on the next real connect and must be replaced with `https://`. This is intentional: a pairing token should never travel over plaintext off-device.
-- **Pairing token storage:** the token lives only in this browser's `localStorage` (`timbuktu.pairingToken`), is never rendered back in full, and is removed by *Forget saved connection*. Any script running on the origin could read it — the CSP and the escaped rendering in `js/app.js` exist to keep injected script from running at all.
+- **Pairing token storage:** the token lives only in this browser's `localStorage` (`timbuktu.pairingToken`), is sent only via the `Authorization: Bearer` header, is never rendered back in full, and is removed by *Forget saved connection*. Any script running on the origin could read it — the CSP and the escaped rendering in `js/app.js` exist to keep injected script from running at all.
 - **Auth redirect pinning:** `getRedirectUrl()` in `js/auth.js` returns `window.location.origin + window.location.pathname` only — query and fragment are never propagated into `redirectTo` / `emailRedirectTo`.
-- **Service worker:** auth surfaces, redirected requests, OAuth/OIDC callbacks (`access_token=`, `code=`) and `js/config.js` bypass the worker entirely; the shell cache is versioned (`timbuktu-shell-v2`) and old caches are deleted on activate.
+- **Service worker:** auth surfaces, redirected requests, OAuth/OIDC callbacks (`access_token=`, `code=`) and `js/config.js` bypass the worker entirely; cross-origin bridge API calls are never intercepted or cached; the shell cache is versioned (`timbuktu-shell-v4`) and old caches are deleted on activate.
 - Full findings and test evidence: see [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md).
 
 ---
@@ -173,4 +189,5 @@ Ignores `.env*`, private keys and certificates, `secrets/`, `credentials.json`, 
 | OAuth redirects back with an error | Check the provider is enabled in Supabase and the exact site URL / redirect URL is listed in Auth → URL Configuration. |
 | Changes don't show after deploy | Bump `CACHE_VERSION` in `sw.js` and reload twice (or unregister the SW in DevTools → Application). |
 | Install button doesn't appear | The browser decides when the app is installable (HTTPS + manifest + SW + engagement). Use the browser's own install menu; on iOS use Share → Add to Home Screen. |
-| Workspace tabs are empty in real mode | Expected — the T3 bridge is not wired yet. Use Demo Mode, or connect `startConnecting` and the renderers to your server as described above. |
+| Cannot reach your T3 host in Real Mode (`offline`) | Check that T3 Code, `node server.mjs` (in `timbuktu-bridge`), and `tailscale serve` are running, and that this device is on the same Tailscale tailnet (URL must be `https://<device>.<tailnet>.ts.net`). |
+| "Pairing token is invalid, expired, or already used" (`repair_required`) | Pairing tokens are one-time and T3 sessions live only in bridge memory. Run `t3 auth pairing create --scope orchestration:read --scope orchestration:operate --label "TIMBUKTU"` and paste the fresh token in **Edit connection**. |

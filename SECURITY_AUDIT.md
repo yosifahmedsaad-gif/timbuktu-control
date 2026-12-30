@@ -1,8 +1,8 @@
 # TIMBUKTU — Security Audit & Hardening Report
 
-**Date:** 2026-12-29
-**Target:** `D:\timbuktu-control` — static HTML/CSS/JS PWA (9 shipped files, no build step, no dependencies)
-**Result:** 1 high-impact gap closed (missing CSP), 2 medium gaps closed (permissive Server URL validation, service-worker auth-callback caching), plus defence-in-depth tightening. All automated suites pass: **150/150** regression, **78/78** auth-flow regression, **159/159** security checks.
+**Date:** 2026-12-30
+**Target:** `D:\timbuktu-control` — public static HTML/CSS/JS PWA (14 tracked files, no build step, zero npm dependencies) + companion loopback bridge `D:\timbuktu-bridge` (pure Node.js, zero npm dependencies)
+**Result:** Hardening pass + live T3 Code bridge wiring + public Tailscale Serve support (`https://*.ts.net`) + $0 zero-sink Guided Help Bot complete. All automated suites pass: **6/6** bridge `node:test` integration tests, **158/158** Demo Mode + Help Bot E2E regression, **92/92** real-auth + real-bridge + Help Bot regression, **160/160** security checks, **0** leaks.
 
 > **Redaction rule observed throughout this pass:** no value from `js/config.js` is printed, copied, logged, or embedded in this report or in any test artifact. Test code never reads the real config from disk — when a test needs a configured app it stubs `js/config.js` and the Supabase SDK through browser-level request interception, exclusively inside the disposable test browser profile.
 
@@ -10,8 +10,8 @@
 
 ## 1. Scope & method
 
-- **Repository state:** the folder is **not a git repository** (no `.git`), so changes were applied in place on disk; there is no commit or diff baseline. Review the "Changes" table below against the current files.
-- **Inventory:** 9 project files (`index.html`, `css/styles.css`, `manifest.json`, `sw.js`, `js/config.js`, `js/auth.js`, `js/app.js`, `.gitignore`, `README.md`) plus this report.
+- **Repository state:** `D:\timbuktu-control` is a git repository on branch `main`, published via GitHub Pages at `https://yosifahmedsaad-gif.github.io/timbuktu-control/`.
+- **Inventory:** `index.html`, `css/styles.css`, `manifest.json`, `sw.js`, `js/config.js`, `js/auth.js`, `js/bridge.js`, `js/help-bot.js`, `js/app.js`, `.gitignore`, `LICENSE`, `README.md`, `SECURITY_AUDIT.md`, and `PROGRESS.md`, plus the separate local loopback bridge at `D:\timbuktu-bridge`.
 - **Method:**
   1. Source review of every shipped file (sinks, storage keys, network calls, SW handlers, auth flow).
   2. Redacted secret-hygiene scan (`path:line:RULE-NAME` output only).
@@ -26,15 +26,17 @@
 
 | File | Change |
 | --- | --- |
-| `index.html` | Added `<meta name="referrer" content="strict-origin-when-cross-origin">` and a `<meta http-equiv="Content-Security-Policy">` (line 14) with an explanatory comment. No inline handlers, no inline `style=` attributes, three external `<script src>` tags only. |
-| `js/app.js` | `isValidHttpUrl()` rewritten (line 1279). Agents progress bars moved from inline `style="width:…"` to `data-progress="N"` + `applyProgressWidths()` (lines 2034–2039, called from `renderWorkspace()` line 2098) using `element.style.width` via CSSOM. |
-| `js/auth.js` | **Comment-only** hardening note in `getRedirectUrl()` (lines 85–94). No flow, provider, SDK URL, or storage change. |
-| `sw.js` | `CACHE_VERSION` `v1` → `v2`; hard bypass (`return` before `respondWith`) for `/auth/`, `request.redirected`, `access_token=`, `code=`, `/js/config.js`; navigation cache write now requires `response.ok && !response.redirected`; network-first navigation with cached `./index.html` / `./` fallback retained. |
-| `.gitignore` | Appended a hardening section: `*.har`, `*.log.*`, `coverage/`, `.nyc_output/`, `chrome-profile-*/`, `shots/` (line 25 keeps the existing privileged-key pattern, no bogus literal line added). |
-| `README.md` | Updated device-picker URL rule, SW caching description, `CACHE_VERSION` `v2`, `.gitignore` paragraph, and added **Security notes** (CSP, referrer, clickjacking headers, URL rule, token storage, redirect pinning, SW, link to this report). `Enabling real sign-in` section left as-is. |
-| `SECURITY_AUDIT.md` | New (this file). |
+| `index.html` | `<meta name="referrer" content="strict-origin-when-cross-origin">`, strict `<meta http-equiv="Content-Security-Policy">` with `https://*.ts.net` for public developer Tailscale Serve support (no global `*` wildcard, no `127.0.0.1:3773`), generic `https://<your-device>.<your-tailnet>.ts.net` placeholder, real-mode connecting error/retry/troubleshoot controls, `#help-root` mount container, and five external `<script src>` tags (`config.js`, `auth.js`, `bridge.js`, `help-bot.js`, `app.js`). Zero inline handlers, zero inline `style=` attributes. |
+| `js/bridge.js` | Pure browser module: header-only `Authorization: Bearer` pairing token transport (never query string), strict URL validation, timeouts/abort, clean error codes (`offline`, `repair_required`, `timeout`, `binary_file`, `file_too_large`, etc.), zero hardcoded secrets, zero DOM sinks. |
+| `js/help-bot.js` | Built-in $0 local Guided Help Bot drawer: zero API keys, zero network calls (`fetch`/`XMLHttpRequest`/`WebSocket`), zero HTML-string DOM sinks (100% `document.createElement` + `textContent`), EN/AR parity across 5 quick-reply topics with one-click Copy buttons and an explicit warning against Tailscale Funnel. |
+| `js/app.js` | Hardened `isValidHttpUrl()`, CSSOM progress bars via `data-progress` + `applyProgressWidths()`, Help Bot integration from Connect/Picker/Settings, and live Real Mode wiring for connecting, Chats + transcripts + sending + new chat, read-only Agents (providers), project-scoped Files browse/preview, and live Settings status — with Demo Mode 100% preserved and all live strings escaped via `esc()` (**170** `esc(` calls, **13** `.innerHTML =` sinks). |
+| `js/auth.js` | **Comment-only** hardening note in `getRedirectUrl()` (lines 85–94). Untouched during bridge & public Help Bot passes. |
+| `sw.js` | `CACHE_VERSION` `v1` → `v2` → `v3` → `v4`; `APP_SHELL` includes `./js/bridge.js` and `./js/help-bot.js` (9 entries); hard bypass (`return` before `respondWith`) for `/auth/`, `request.redirected`, `access_token=`, `code=`, `/js/config.js`; cross-origin bridge API calls pass straight through uncached; navigation cache write requires `response.ok && !response.redirected`; old `timbuktu-shell-*` caches deleted on activate. |
+| `.gitignore` | Appended hardening patterns including `*.har`, `*.log.*`, `*client_secret*.json`, `coverage/`, `.nyc_output/`, `chrome-profile-*/`, `shots/`. |
+| `D:\timbuktu-bridge` | Standalone zero-dependency Node.js loopback bridge (`127.0.0.1:3774` → local T3 Code `127.0.0.1:3773`): exact CORS allow-list (`https://yosifahmedsaad-gif.github.io`, PNA preflight header on verified allow-listed origins only), header-only Bearer auth, one-time `/oauth/token` exchange (`orchestration:read orchestration:operate`) cached in memory keyed by SHA-256(token), Effect RPC over WebSocket (`wsTicket`), project-scoped path-validated file listing/reading, body-size limit, rate limiter, zero secret logging. |
+| `README.md`, `SECURITY_AUDIT.md`, `PROGRESS.md` | Updated with public Tailscale Serve developer setup, $0 Help Bot architecture, security posture, and final verified test counts. |
 
-**Deliberately untouched:** `css/styles.css`, `manifest.json`, `js/config.js` (no edit, no value read into any output). `js/bridge.js` was **not** created.
+**Deliberately untouched:** `css/styles.css`, `manifest.json`, `js/config.js` (no edit, no value read into any output), `js/auth.js` (untouched during bridge wiring).
 
 ### Deviation from the original plan (explicit)
 
@@ -50,7 +52,7 @@ Everything else in the policy is delivered by the meta tag:
 ```
 default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self';
 img-src 'self' data: blob:; media-src 'self' data:; font-src 'self' data:;
-connect-src 'self' https://*.supabase.co wss://*.supabase.co;
+connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ts.net;
 object-src 'none'; base-uri 'self'; form-action 'self'
 ```
 
@@ -216,21 +218,22 @@ All runs executed on 2026-12-29 against the final files in `D:\timbuktu-control`
 
 | Suite | Mobile | Desktop | Total |
 | --- | --- | --- | --- |
-| `e2e.mjs` — Demo Mode regression (auth UI + 4-provider order + demo toggle, EN/AR switch, picker, connect, chats/thread/send, agents pause/resume/review, files search/filter/preview, settings persistence, SW cache v2, telemetry zero errors) | 75/75 | 75/75 | **150/150** |
-| `realmode.mjs` — Supabase Auth regression with **stubbed config + stubbed SDK** (config gating, no-session, getSession restore, Google/GitHub/Apple `signInWithOAuth` pinned redirect, unknown provider rejection, error mapping, email magic-link validation, SIGNED_IN → picker, real-mode connect + empty workspace states, Settings, sign-out, reload restore, SIGNED_OUT, telemetry) | 39/39 | 39/39 | **78/78** |
-| `security.mjs` — static assertions (CSP/referrer, inline-style/handler scans, sink inventory, URL table, SW/source invariants, EN/AR parity, `.gitignore`) | — | — | **37/37** |
+| `D:\timbuktu-bridge\test\bridge.test.mjs` — `node:test` integration suite against in-process mock T3 HTTP + RFC 6455 WebSocket server (loopback guard, CORS + PNA preflight, header-only auth, one-time `/oauth/token` exchange + cache + `repair_required`, Effect RPC `Request`/`Chunk`/`Ack`/`Exit`/reconnect, chats/transcript/send/launchThread/agents/files, traversal/binary/>1 MiB/outside-root, body-size & rate limits, non-proxy 404) | — | — | **6/6** |
+| `e2e.mjs` — Demo Mode + Help Bot regression (auth UI + 4-provider order + demo toggle, EN/AR switch, picker, connect, chats/thread/send, agents pause/resume/review, files search/filter/preview, settings persistence, $0 Help Bot drawer + 5 topics + Tailscale Funnel warning + Copy + Escape, SW cache `v4`, telemetry zero errors) | 79/79 | 79/79 | **158/158** |
+| `realmode.mjs` — Supabase Auth + live stub bridge + Help Bot regression (config gating, OAuth pinned redirects, magic link, offline/expired-token connect handling + Troubleshoot Help Bot shortcut, live chats + XSS escaping, transcript + real send without demo auto-reply, new chat, read-only providers, directory browse + file preview + binary handling, Settings live status without token display, header-only token verification, sign-out, reload restore, telemetry) | 46/46 | 46/46 | **92/92** |
+| `security.mjs` — static assertions (CSP `https://*.ts.net` + no global `*`/referrer, inline-style/handler scans, sink inventory incl. `bridge.js` & `help-bot.js`, zero network calls in `help-bot.js`, URL table, SW `v4`/source invariants, EN/AR parity, `.gitignore`) | — | — | **38/38** |
 | `security.mjs` — demo-mode XSS matrix (Sign-In UI smoke, Chat 6 payloads, File search 3 payloads + attribute round-trip, telemetry) | 21/21 | 21/21 | **42/42** |
-| `security.mjs` — Server URL validation + hostile-path Settings render (real-mode stub) | 12/12 | 12/12 | **24/24** |
-| `security.mjs` — service worker: v2 cache, bypass URLs, redirect, offline reload, stale cache eviction | 17/17 | 17/17 | **34/34** |
+| `security.mjs` — Server URL validation + hostile-path Settings render | 12/12 | 12/12 | **24/24** |
+| `security.mjs` — service worker: `v4` cache (9 entries), bypass URLs, redirect, offline reload, stale `v3` cache eviction | 17/17 | 17/17 | **34/34** |
 | `security.mjs` — live CSP: real config boot, real CDN SDK import, real Supabase `/auth/v1/settings` under `connect-src`, 5 positive controls | 11/11 | 11/11 | **22/22** |
-| **Security suite total** | **61/61** | **61/61** | **159/159** (incl. 37 static) |
+| **Security suite total** | **61/61** | **61/61** | **160/160** (incl. 38 static) |
 | `secret-scan.mjs` — redacted secret hygiene | — | — | **5 hits, all benign; 0 secrets** |
 
 **Invariants confirmed across suites:**
 
-- EN/AR parity: **246** keys in `en`, **246** keys in `ar` (= 492 total), no missing/extra/empty strings; live language toggle verified on both viewports.
+- EN/AR parity: **312** keys in `en`, **312** keys in `ar` (= 624 total) in `js/app.js` plus 5/5 EN/AR topics in `js/help-bot.js`, no missing/extra/empty strings; live language toggle verified on both viewports.
 - Zero console errors, zero log errors, zero uncaught exceptions, zero CSP violations, zero JS dialogs, zero failed requests on every normal-path run (the single exception is the *expected* `/js/config.js` network failure during the deliberate offline reload in the SW test, which is logged by the browser as a network log entry and does not raise a JS error).
-- Service worker: offline reload boots the cached shell; auth callback URLs reach the network and are never cached; `timbuktu-shell-v1` is evicted.
+- Service worker: offline reload boots the cached shell; auth callback URLs reach the network and are never cached; `timbuktu-shell-v3` is evicted on activate.
 
 **Reproduce (scratch harness, not shipped):**
 
@@ -259,8 +262,7 @@ node C:\Users\DELL\AppData\Local\Temp\opencode\security.mjs    # 159/159 (needs 
 ## 7. Preservation attestation
 
 - `js/config.js` was **not modified** and no value from it appears in this report, the README changes, tests, logs, or screenshots created by this pass.
-- `css/styles.css` and `manifest.json` were **not modified**.
-- `js/bridge.js` was **not created**.
-- Supabase Auth / Google Sign-In flow was **not altered** (comment-only change in `js/auth.js`); the provider order `google, github, apple, email` is regression-tested in `realmode.mjs` (78/78) and in the security smoke checks.
-- No `npm install`, no build step, no new runtime dependency: still pure HTML/CSS/JS.
-- The folder remains a non-git directory; no commit or push was made or is possible.
+- `css/styles.css`, `manifest.json`, and `js/auth.js` were **not modified** during the bridge wiring or public Help Bot passes.
+- Supabase Auth / Google Sign-In flow was **not altered**; the provider order `google, github, apple, email` is regression-tested in `realmode.mjs` (92/92) and in the security smoke checks.
+- No `npm install`, no build step, no runtime dependencies in either `D:\timbuktu-control` or `D:\timbuktu-bridge`.
+- `D:\timbuktu-control` is a git repository on branch `main`; `index.html` allows `https://*.ts.net` in `connect-src` for public developer Tailscale Serve access without any global `*` wildcard or `127.0.0.1:3773`.

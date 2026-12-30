@@ -4,14 +4,17 @@
  * Views:  auth  →  device picker  →  connecting  →  workspace (Chats / Agents / Files / Settings)
  * Storage: localStorage only (language, demo flag, motion preference, optional server URL + pairing token).
  * Demo Mode uses local sample data and never performs network requests.
- * This static shell does not call T3 Code endpoints yet; see README.md.
+ * Real Mode connects to the local TIMBUKTU Bridge (js/bridge.js) using the saved Server URL and Pairing Token.
  */
 (function () {
   "use strict";
 
   var NS = (window.Timbuktu = window.Timbuktu || {});
   var Auth = NS.auth;
+  var Bridge = window.TimbuktuBridge || NS.bridge;
+  var HelpBot = window.TimbuktuHelpBot || NS.helpBot;
   var DEVICE_NAME = "DESKTOP-K0O2CC5";
+  var REAL_REFRESH_MS = 20000;
 
   var STORAGE = {
     lang: "timbuktu.lang",
@@ -93,7 +96,7 @@
       "picker.connection.sub": "Server URL & pairing token",
       "picker.connection.demoNote": "Demo Mode skips these fields. You can still save them for a real link later.",
       "picker.connection.serverLabel": "T3 Code Server URL",
-      "picker.connection.serverPlaceholder": "http://desktop-k0o2cc5.local:3000",
+      "picker.connection.serverPlaceholder": "https://<your-device>.<your-tailnet>.ts.net",
       "picker.connection.tokenLabel": "Pairing token",
       "picker.connection.tokenPlaceholder": "Paste pairing token",
       "picker.connection.hint": "Stored only in this browser's localStorage. Never synced to Supabase or any server.",
@@ -121,6 +124,13 @@
       "connect.step.3": "Opening secure channel",
       "connect.step.4": "Syncing your workspace",
       "connect.cancel": "Cancel connection",
+      "connect.retry": "Retry connection",
+      "connect.error.offline": "Could not reach DESKTOP-K0O2CC5. Check that TIMBUKTU Bridge and Tailscale Serve are running, then retry.",
+      "connect.error.repair": "Pairing token is invalid, expired, or already used. Create a new pairing token on DESKTOP-K0O2CC5 and edit your connection.",
+      "connect.error.timeout": "Timed out waiting for DESKTOP-K0O2CC5. Check that the laptop is awake and try again.",
+      "connect.error.server": "The local bridge reported an error while connecting to T3 Code. Check that T3 Code is running on DESKTOP-K0O2CC5.",
+      "connect.error.invalidUrl": "Enter a valid https:// bridge URL (or loopback http://localhost) before connecting.",
+      "connect.error.generic": "Connection failed. Check your Server URL and pairing token, then retry.",
 
       "status.running": "Running",
       "status.needs_input": "Needs input",
@@ -136,7 +146,66 @@
       "time.3h": "3h ago",
 
       "ws.status.demo": "Demo link active",
-      "ws.status.real": "Paired on this browser",
+      "ws.status.real": "Live bridge connected",
+      "ws.status.offline": "Bridge offline",
+      "ws.status.repair": "Re-pair required",
+      "live.badge": "LIVE BRIDGE",
+      "live.refresh": "Refresh",
+      "live.loading": "Loading from DESKTOP-K0O2CC5…",
+      "live.retry": "Retry",
+      "live.error.title": "Could not sync live data.",
+      "live.chats.emptyTitle": "No active threads yet.",
+      "live.chats.emptyBody": "Start a new chat to run a session on DESKTOP-K0O2CC5.",
+      "live.chats.threadTag": "Live T3 session",
+      "live.chats.loading": "Loading conversation…",
+      "live.chats.emptyMessages": "No messages in this thread yet. Send a message below to start.",
+      "live.chats.sending": "Sending…",
+      "live.chats.sendFailed": "Could not send message. Check your connection and retry.",
+      "live.chats.newFailed": "Could not start a new chat on DESKTOP-K0O2CC5.",
+      "live.chats.noProject": "No active project found in T3 Code on DESKTOP-K0O2CC5.",
+      "live.chats.noProvider": "No enabled AI provider and model are ready on DESKTOP-K0O2CC5.",
+      "live.agents.emptyTitle": "No providers configured.",
+      "live.agents.emptyBody": "No AI providers were reported by T3 Code on DESKTOP-K0O2CC5.",
+      "live.agents.stat.ready": "Ready",
+      "live.agents.stat.attention": "Needs setup",
+      "live.agents.stat.threads": "Active chats",
+      "live.agents.stat.models": "Models",
+      "live.agents.unit.providers": "providers",
+      "live.agents.unit.provider": "provider",
+      "live.agents.unit.chats": "chats",
+      "live.agents.unit.chat": "chat",
+      "live.agents.unit.models": "models",
+      "live.agents.unit.model": "model",
+      "live.agents.available": "Available",
+      "live.agents.unavailable": "Unavailable",
+      "live.agents.authNeeded": "Sign-in required",
+      "live.agents.driver": "Driver",
+      "live.agents.version": "Version",
+      "live.agents.modelsCount": "{n} models",
+      "live.files.emptyTitle": "This folder is empty.",
+      "live.files.emptyBody": "No files or folders were returned for this directory.",
+      "live.files.noProject": "No workspace project is available to browse.",
+      "live.files.folder": "Folder",
+      "live.files.up": "Up one level",
+      "live.files.root": "Root",
+      "live.files.projectLabel": "Project",
+      "live.files.loading": "Loading file…",
+      "live.files.truncated": "Truncated preview (1 MiB limit)",
+      "live.files.binary": "Binary files cannot be previewed as text.",
+      "live.files.tooLarge": "This file is larger than the 1 MiB preview limit.",
+      "live.files.readError": "Could not read this file from DESKTOP-K0O2CC5.",
+      "settings.connection.status": "Bridge status",
+      "settings.connection.statusConnected": "Connected",
+      "settings.connection.statusOffline": "Offline",
+      "settings.connection.statusRepair": "Re-pair required",
+      "settings.connection.version": "T3 Code version",
+      "settings.connection.repairNote": "Your pairing token expired or the bridge restarted. Create a fresh token on DESKTOP-K0O2CC5 and update Connection details.",
+      "toast.messageSent": "Message sent to DESKTOP-K0O2CC5.",
+      "toast.chatCreated": "New live chat started on DESKTOP-K0O2CC5.",
+      "toast.refreshed": "Workspace refreshed.",
+      "toast.commandCopied": "Command copied.",
+      "help.openBtn": "Setup guide & Help",
+      "help.troubleshootBtn": "Troubleshoot",
       "empty.badge": "BRIDGE NOT WIRED YET",
       "empty.chats.title": "No live threads yet.",
       "empty.agents.title": "No agents reporting yet.",
@@ -351,7 +420,7 @@
       "picker.connection.sub": "رابط الخادم ورمز الاقتران",
       "picker.connection.demoNote": "يتخطى الوضع التجريبي هذين الحقلين. يمكنك مع ذلك حفظهما لاتصال حقيقي لاحقًا.",
       "picker.connection.serverLabel": "رابط خادم T3 Code",
-      "picker.connection.serverPlaceholder": "http://desktop-k0o2cc5.local:3000",
+      "picker.connection.serverPlaceholder": "https://<your-device>.<your-tailnet>.ts.net",
       "picker.connection.tokenLabel": "رمز الاقتران",
       "picker.connection.tokenPlaceholder": "الصق رمز الاقتران",
       "picker.connection.hint": "يُحفظ فقط في \u2066localStorage\u2069 داخل هذا المتصفح. لا يُزامَن مع \u2066Supabase\u2069 أو أي خادم.",
@@ -379,6 +448,13 @@
       "connect.step.3": "فتح قناة آمنة",
       "connect.step.4": "مزامنة مساحة العمل",
       "connect.cancel": "إلغاء الاتصال",
+      "connect.retry": "إعادة المحاولة",
+      "connect.error.offline": "تعذّر الوصول إلى \u2066DESKTOP-K0O2CC5\u2069. تأكّد من تشغيل \u2066TIMBUKTU Bridge\u2069 و\u2066Tailscale Serve\u2069 ثم أعد المحاولة.",
+      "connect.error.repair": "رمز الاقتران غير صالح أو منتهي الصلاحية أو استُخدم مسبقًا. أنشئ رمز اقتران جديدًا على \u2066DESKTOP-K0O2CC5\u2069 وعدّل الاتصال.",
+      "connect.error.timeout": "انتهت مهلة الاتصال بـ \u2066DESKTOP-K0O2CC5\u2069. تأكّد من أن الجهاز يعمل وحاول مجددًا.",
+      "connect.error.server": "أبلغ الجسر المحلي عن خطأ أثناء الاتصال بـ \u2066T3 Code\u2069. تأكّد من تشغيل \u2066T3 Code\u2069 على \u2066DESKTOP-K0O2CC5\u2069.",
+      "connect.error.invalidUrl": "أدخل رابط جسر صالحًا يبدأ بـ \u2066https://\u2069 (أو \u2066http://localhost\u2069 محليًا) قبل الاتصال.",
+      "connect.error.generic": "فشل الاتصال. تحقّق من رابط الخادم ورمز الاقتران ثم أعد المحاولة.",
 
       "status.running": "قيد التشغيل",
       "status.needs_input": "بانتظار ردك",
@@ -394,7 +470,66 @@
       "time.3h": "قبل 3 ساعات",
 
       "ws.status.demo": "الاتصال التجريبي نشط",
-      "ws.status.real": "مقترن بهذا المتصفح",
+      "ws.status.real": "الجسر المباشر متصل",
+      "ws.status.offline": "الجسر غير متصل",
+      "ws.status.repair": "يلزم إعادة الاقتران",
+      "live.badge": "اتصال مباشر",
+      "live.refresh": "تحديث",
+      "live.loading": "جارٍ التحميل من \u2066DESKTOP-K0O2CC5\u2069…",
+      "live.retry": "إعادة المحاولة",
+      "live.error.title": "تعذّرت مزامنة البيانات المباشرة.",
+      "live.chats.emptyTitle": "لا توجد محادثات نشطة بعد.",
+      "live.chats.emptyBody": "ابدأ محادثة جديدة لتشغيل جلسة على \u2066DESKTOP-K0O2CC5\u2069.",
+      "live.chats.threadTag": "جلسة T3 مباشرة",
+      "live.chats.loading": "جارٍ تحميل المحادثة…",
+      "live.chats.emptyMessages": "لا توجد رسائل في هذه المحادثة بعد. أرسل رسالة أدناه للبدء.",
+      "live.chats.sending": "جارٍ الإرسال…",
+      "live.chats.sendFailed": "تعذّر إرسال الرسالة. تحقّق من اتصالك وأعد المحاولة.",
+      "live.chats.newFailed": "تعذّر بدء محادثة جديدة على \u2066DESKTOP-K0O2CC5\u2069.",
+      "live.chats.noProject": "لا يوجد مشروع نشط في \u2066T3 Code\u2069 على \u2066DESKTOP-K0O2CC5\u2069.",
+      "live.chats.noProvider": "لا يوجد مزوّد ذكاء اصطناعي ونموذج جاهز على \u2066DESKTOP-K0O2CC5\u2069.",
+      "live.agents.emptyTitle": "لا يوجد مزوّدون مُعدّون.",
+      "live.agents.emptyBody": "لم يُبلّغ \u2066T3 Code\u2069 على \u2066DESKTOP-K0O2CC5\u2069 عن أي مزوّدين.",
+      "live.agents.stat.ready": "جاهز",
+      "live.agents.stat.attention": "يحتاج إعدادًا",
+      "live.agents.stat.threads": "محادثات نشطة",
+      "live.agents.stat.models": "النماذج",
+      "live.agents.unit.providers": "مزوّدين",
+      "live.agents.unit.provider": "مزوّد",
+      "live.agents.unit.chats": "محادثات",
+      "live.agents.unit.chat": "محادثة",
+      "live.agents.unit.models": "نماذج",
+      "live.agents.unit.model": "نموذج",
+      "live.agents.available": "متاح",
+      "live.agents.unavailable": "غير متاح",
+      "live.agents.authNeeded": "يلزم تسجيل الدخول",
+      "live.agents.driver": "المحرّك",
+      "live.agents.version": "الإصدار",
+      "live.agents.modelsCount": "{n} نموذج",
+      "live.files.emptyTitle": "هذا المجلد فارغ.",
+      "live.files.emptyBody": "لم تُرجَع أي ملفات أو مجلدات لهذا المسار.",
+      "live.files.noProject": "لا يوجد مشروع متاح للاستعراض.",
+      "live.files.folder": "مجلد",
+      "live.files.up": "المستوى الأعلى",
+      "live.files.root": "الجذر",
+      "live.files.projectLabel": "المشروع",
+      "live.files.loading": "جارٍ تحميل الملف…",
+      "live.files.truncated": "معاينة مقتطعة (حد 1 ميغابايت)",
+      "live.files.binary": "لا يمكن معاينة الملفات الثنائية كنص.",
+      "live.files.tooLarge": "يتجاوز هذا الملف حد المعاينة البالغ 1 ميغابايت.",
+      "live.files.readError": "تعذّرت قراءة هذا الملف من \u2066DESKTOP-K0O2CC5\u2069.",
+      "settings.connection.status": "حالة الجسر",
+      "settings.connection.statusConnected": "متصل",
+      "settings.connection.statusOffline": "غير متصل",
+      "settings.connection.statusRepair": "يلزم إعادة الاقتران",
+      "settings.connection.version": "إصدار T3 Code",
+      "settings.connection.repairNote": "انتهت صلاحية رمز الاقتران أو أُعيد تشغيل الجسر. أنشئ رمزًا جديدًا على \u2066DESKTOP-K0O2CC5\u2069 وحدّث تفاصيل الاتصال.",
+      "toast.messageSent": "أُرسلت الرسالة إلى \u2066DESKTOP-K0O2CC5\u2069.",
+      "toast.chatCreated": "بدأت محادثة مباشرة جديدة على \u2066DESKTOP-K0O2CC5\u2069.",
+      "toast.refreshed": "تم تحديث مساحة العمل.",
+      "toast.commandCopied": "نُسخ الأمر.",
+      "help.openBtn": "دليل الإعداد والمساعدة",
+      "help.troubleshootBtn": "حل المشكلة",
       "empty.badge": "جسر البيانات غير موصول بعد",
       "empty.chats.title": "لا توجد محادثات مباشرة بعد.",
       "empty.agents.title": "لا يوجد وكلاء يُبلّغون بعد.",
@@ -582,8 +717,153 @@
     connectRaf: 0,
     connectProgress: 0,
     connectStep: 0,
+    real: {
+      connected: false,
+      status: "idle",
+      connectingError: null,
+      device: DEVICE_NAME,
+      version: "",
+      scopes: [],
+      expiresAt: "",
+      projects: [],
+      activeProjectId: "",
+      chats: [],
+      chatsLoaded: false,
+      chatsLoading: false,
+      chatsError: null,
+      agents: [],
+      agentsLoaded: false,
+      agentsLoading: false,
+      agentsError: null,
+      files: [],
+      filesPath: "",
+      filesParentPath: null,
+      filesProjectTitle: "",
+      filesTruncated: false,
+      filesLoaded: false,
+      filesLoading: false,
+      filesError: null,
+      activeThread: null,
+      activeFile: null,
+      creatingChat: false,
+      refreshTimer: 0,
+      refreshSeq: 0
+    },
     ambient: { raf: 0, stars: [], w: 0, h: 0, dpr: 1, ctx: null, canvas: null, last: 0 }
   };
+
+  function createEmptyRealState() {
+    return {
+      connected: false,
+      status: "idle",
+      connectingError: null,
+      device: DEVICE_NAME,
+      version: "",
+      scopes: [],
+      expiresAt: "",
+      projects: [],
+      activeProjectId: "",
+      chats: [],
+      chatsLoaded: false,
+      chatsLoading: false,
+      chatsError: null,
+      agents: [],
+      agentsLoaded: false,
+      agentsLoading: false,
+      agentsError: null,
+      files: [],
+      filesPath: "",
+      filesParentPath: null,
+      filesProjectTitle: "",
+      filesTruncated: false,
+      filesLoaded: false,
+      filesLoading: false,
+      filesError: null,
+      activeThread: null,
+      activeFile: null,
+      creatingChat: false,
+      refreshTimer: 0,
+      refreshSeq: 0
+    };
+  }
+
+  function stopRealRefresh() {
+    if (state.real && state.real.refreshTimer) {
+      window.clearInterval(state.real.refreshTimer);
+      state.real.refreshTimer = 0;
+    }
+  }
+
+  function resetRealState(clearBridge) {
+    stopRealRefresh();
+    state.real = createEmptyRealState();
+    if (clearBridge && Bridge && typeof Bridge.clearConnection === "function") {
+      Bridge.clearConnection();
+    }
+  }
+
+  function mapBridgeErrorKey(error) {
+    var code = error && typeof error.code === "string" ? error.code : "";
+    switch (code) {
+      case "repair_required":
+      case "unauthorized":
+        return "connect.error.repair";
+      case "offline":
+      case "upstream_unreachable":
+      case "upstream_disconnected":
+        return "connect.error.offline";
+      case "timeout":
+        return "connect.error.timeout";
+      case "invalid_url":
+        return "connect.error.invalidUrl";
+      case "server_error":
+      case "upstream_error":
+      case "protocol_error":
+        return "connect.error.server";
+      default:
+        return "connect.error.generic";
+    }
+  }
+
+  function isRepairError(error) {
+    var code = error && typeof error.code === "string" ? error.code : "";
+    return code === "repair_required" || code === "unauthorized";
+  }
+
+  function formatRelativeTime(iso) {
+    if (!iso) {
+      return "";
+    }
+    var ts = Date.parse(iso);
+    if (isNaN(ts)) {
+      return "";
+    }
+    var diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 60) {
+      return t("time.now");
+    }
+    var mins = Math.floor(diffSec / 60);
+    if (mins < 60) {
+      return state.lang === "ar" ? "قبل " + mins + " د" : mins + "m ago";
+    }
+    var hours = Math.floor(mins / 60);
+    if (hours < 24) {
+      return state.lang === "ar" ? "قبل " + hours + " س" : hours + "h ago";
+    }
+    var days = Math.floor(hours / 24);
+    return state.lang === "ar" ? "قبل " + days + " ي" : days + "d ago";
+  }
+
+  function formatBytes(bytes) {
+    var n = Number(bytes) || 0;
+    if (n < 1024) {
+      return n + " B";
+    }
+    if (n < 1024 * 1024) {
+      return (n / 1024).toFixed(1) + " KB";
+    }
+    return (n / (1024 * 1024)).toFixed(2) + " MB";
+  }
 
   function $(selector, root) {
     return (root || document).querySelector(selector);
@@ -771,6 +1051,9 @@
     renderAuthNotice();
     refreshPickerDynamic();
     renderToast();
+    if (HelpBot && typeof HelpBot.refresh === "function") {
+      HelpBot.refresh();
+    }
 
     if (state.view === "workspace") {
       var overlaySnapshot = state.overlay
@@ -789,6 +1072,7 @@
       }
     } else if (state.view === "connecting") {
       updateConnectVisual(state.connectProgress);
+      renderConnectError();
       var steps = $$("#connect-steps li");
       steps.forEach(function (li, index) {
         var currentStep = Math.min(3, state.connectStep);
@@ -1089,6 +1373,7 @@
     if (state.authBusy || state.emailSending) {
       return;
     }
+    resetRealState(true);
     state.demo = true;
     writeStore(STORAGE.demo, "1");
     state.authNotice = null;
@@ -1103,6 +1388,7 @@
     }
     state.demo = false;
     removeStore(STORAGE.demo);
+    resetRealState(true);
     stopConnecting();
     clearOverlayState();
     resetAuthUi();
@@ -1131,6 +1417,7 @@
       return;
     }
     var notifyAuth = state.authInitialized && Auth && typeof Auth.signOut === "function";
+    resetRealState(true);
     state.demo = false;
     removeStore(STORAGE.demo);
     state.session = null;
@@ -1191,8 +1478,13 @@
       topbarDevice.hidden = view !== "workspace";
     }
     if (view !== "workspace") {
+      stopRealRefresh();
       clearOverlayState();
-    } else {
+    }
+    if (HelpBot && typeof HelpBot.close === "function") {
+      HelpBot.close({ restoreFocus: false });
+    }
+    if (view === "workspace") {
       window.requestAnimationFrame(function () {
         positionDockGlider(true);
       });
@@ -1204,6 +1496,9 @@
     if (state.connectRaf) {
       window.cancelAnimationFrame(state.connectRaf);
       state.connectRaf = 0;
+    }
+    if (Bridge && typeof Bridge.abortAll === "function") {
+      Bridge.abortAll();
     }
   }
 
@@ -1262,7 +1557,15 @@
     }
     var wsStatus = $("#ws-status-text");
     if (wsStatus) {
-      wsStatus.textContent = t(isDemo ? "ws.status.demo" : "ws.status.real");
+      if (isDemo) {
+        wsStatus.textContent = t("ws.status.demo");
+      } else if (state.real.status === "repair") {
+        wsStatus.textContent = t("ws.status.repair");
+      } else if (state.real.status === "offline") {
+        wsStatus.textContent = t("ws.status.offline");
+      } else {
+        wsStatus.textContent = t("ws.status.real");
+      }
     }
   }
 
@@ -1465,8 +1768,26 @@
   }
 
   /* ======================================================================
-     Connecting animation (simulated in both Demo and real mode)
+     Connecting flow (simulated in Demo Mode; live bridge handshake in Real Mode)
      ====================================================================== */
+  function renderConnectError() {
+    var errEl = $("#connect-error");
+    var actionsEl = $("#connect-error-actions");
+    var errKey = state.real && state.real.connectingError;
+    if (!errEl || !actionsEl) {
+      return;
+    }
+    if (!errKey || state.demo) {
+      errEl.hidden = true;
+      errEl.textContent = "";
+      actionsEl.hidden = true;
+      return;
+    }
+    errEl.textContent = t(errKey);
+    errEl.hidden = false;
+    actionsEl.hidden = false;
+  }
+
   function updateConnectVisual(progress) {
     var value = Math.max(0, Math.min(1, Number(progress) || 0));
     state.connectProgress = value;
@@ -1514,6 +1835,110 @@
     enterWorkspace();
   }
 
+  function startRealConnecting(runId) {
+    var saved = savedConnection();
+    resetRealState(true);
+    state.real.status = "connecting";
+    renderConnectError();
+    updateConnectVisual(0.18);
+
+    if (!Bridge || typeof Bridge.connect !== "function") {
+      state.real.status = "offline";
+      state.real.connectingError = "connect.error.generic";
+      renderConnectError();
+      return;
+    }
+
+    Bridge.connect(saved.url, saved.token)
+      .then(function (info) {
+        if (runId !== state.connectRunId || state.view !== "connecting") {
+          return null;
+        }
+        state.real.connected = true;
+        state.real.status = "connected";
+        state.real.device = (info && info.device) || DEVICE_NAME;
+        state.real.version = (info && info.version) || "";
+        state.real.scopes = Array.isArray(info && info.scopes) ? info.scopes : [];
+        state.real.expiresAt = (info && info.expiresAt) || "";
+        updateConnectVisual(0.58);
+
+        return Promise.all([
+          Bridge.getChats().then(
+            function (data) {
+              state.real.chats = Array.isArray(data && data.chats) ? data.chats : [];
+              state.real.projects = Array.isArray(data && data.projects) ? data.projects : [];
+              if (!state.real.activeProjectId && state.real.projects.length) {
+                state.real.activeProjectId = state.real.projects[0].id;
+              }
+              state.real.chatsLoaded = true;
+              state.real.chatsError = null;
+            },
+            function (err) {
+              state.real.chatsError = mapBridgeErrorKey(err);
+              if (isRepairError(err)) {
+                throw err;
+              }
+            }
+          ),
+          Bridge.getAgents().then(
+            function (data) {
+              state.real.agents = Array.isArray(data && data.agents) ? data.agents : [];
+              state.real.agentsLoaded = true;
+              state.real.agentsError = null;
+            },
+            function (err) {
+              state.real.agentsError = mapBridgeErrorKey(err);
+              if (isRepairError(err)) {
+                throw err;
+              }
+            }
+          )
+        ]).then(function () {
+          if (runId !== state.connectRunId || state.view !== "connecting") {
+            return null;
+          }
+          updateConnectVisual(0.84);
+          if (state.real.activeProjectId) {
+            return Bridge.listFiles(state.real.activeProjectId, "").then(
+              function (data) {
+                state.real.files = Array.isArray(data && data.entries) ? data.entries : [];
+                state.real.filesPath = (data && data.path) || "";
+                state.real.filesParentPath = data && data.parentPath != null ? data.parentPath : null;
+                state.real.filesProjectTitle = (data && data.projectTitle) || "";
+                state.real.filesTruncated = !!(data && data.truncated);
+                state.real.filesLoaded = true;
+                state.real.filesError = null;
+              },
+              function (err) {
+                state.real.filesError = mapBridgeErrorKey(err);
+              }
+            );
+          }
+          state.real.filesLoaded = true;
+          return null;
+        });
+      })
+      .then(function () {
+        if (runId !== state.connectRunId || state.view !== "connecting") {
+          return;
+        }
+        updateConnectVisual(1);
+        finishConnecting(runId);
+      })
+      .catch(function (err) {
+        if (runId !== state.connectRunId || state.view !== "connecting") {
+          return;
+        }
+        if (err && err.code === "aborted") {
+          return;
+        }
+        state.real.connected = false;
+        state.real.status = isRepairError(err) ? "repair" : "offline";
+        state.real.connectingError = mapBridgeErrorKey(err);
+        renderConnectError();
+      });
+  }
+
   function startConnecting() {
     stopConnecting();
     clearOverlayState();
@@ -1526,9 +1951,18 @@
     if (demoNote) {
       demoNote.hidden = !state.demo;
     }
+    if (state.real) {
+      state.real.connectingError = null;
+    }
+    renderConnectError();
     updateConnectVisual(0);
 
     var runId = state.connectRunId;
+    if (!state.demo) {
+      startRealConnecting(runId);
+      return;
+    }
+
     var duration = state.reduceMotion ? CONNECT_DURATION_REDUCED_MS : CONNECT_DURATION_MS;
     var startTime = null;
 
@@ -1588,6 +2022,13 @@
     state.demo = readStore(STORAGE.demo) === "1";
 
     applyStaticTranslations();
+    if (HelpBot && typeof HelpBot.configure === "function") {
+      HelpBot.configure({
+        getLang: function () { return state.lang; },
+        copyText: copyText,
+        showToast: showToast
+      });
+    }
     initAmbient();
     bindEvents();
     setupInstallPrompt();
@@ -2109,23 +2550,248 @@
     state.tab = tab;
     window.scrollTo(0, 0);
     renderWorkspace();
+    if (!state.demo) {
+      if (tab === "chats" && !state.real.chatsLoaded && !state.real.chatsLoading) {
+        loadRealChats({});
+      } else if (tab === "agents" && !state.real.agentsLoaded && !state.real.agentsLoading) {
+        loadRealAgents({});
+      } else if (tab === "files" && !state.real.filesLoaded && !state.real.filesLoading) {
+        loadRealFiles(state.real.activeProjectId, state.real.filesPath, {});
+      }
+    }
     if (opts.focusTitle) {
       focusViewHeading("#workspace-content .tab-title");
+    }
+  }
+
+  function startRealRefreshLoop() {
+    stopRealRefresh();
+    if (state.demo) {
+      return;
+    }
+    state.real.refreshTimer = window.setInterval(function () {
+      if (state.demo || state.view !== "workspace" || document.visibilityState === "hidden") {
+        return;
+      }
+      refreshRealActiveTab({ silent: true });
+    }, REAL_REFRESH_MS);
+  }
+
+  function markRealBridgeStatus(err) {
+    if (!err) {
+      state.real.connected = true;
+      state.real.status = "connected";
+    } else if (isRepairError(err)) {
+      state.real.connected = false;
+      state.real.status = "repair";
+    } else if (err.code === "offline" || err.code === "timeout" || err.code === "upstream_unreachable") {
+      state.real.connected = false;
+      state.real.status = "offline";
+    }
+    renderIdentity();
+  }
+
+  function loadRealChats(opts) {
+    opts = opts || {};
+    if (state.demo || !Bridge) {
+      return Promise.resolve();
+    }
+    var seq = ++state.real.refreshSeq;
+    if (!opts.silent) {
+      state.real.chatsLoading = true;
+      state.real.chatsError = null;
+      if (state.view === "workspace" && state.tab === "chats") {
+        renderWorkspace();
+      }
+    }
+    return Bridge.getChats().then(
+      function (data) {
+        if (state.demo) return;
+        markRealBridgeStatus(null);
+        state.real.chats = Array.isArray(data && data.chats) ? data.chats : [];
+        state.real.projects = Array.isArray(data && data.projects) ? data.projects : [];
+        if (!state.real.activeProjectId && state.real.projects.length) {
+          state.real.activeProjectId = state.real.projects[0].id;
+        }
+        state.real.chatsLoaded = true;
+        state.real.chatsLoading = false;
+        state.real.chatsError = null;
+        if (state.view === "workspace" && state.tab === "chats") {
+          renderWorkspace();
+        }
+        if (opts.notify) {
+          showToast("toast.refreshed", "success");
+        }
+      },
+      function (err) {
+        if (state.demo || (err && err.code === "aborted")) return;
+        if (seq !== state.real.refreshSeq && opts.silent) return;
+        markRealBridgeStatus(err);
+        state.real.chatsLoading = false;
+        state.real.chatsError = mapBridgeErrorKey(err);
+        if (state.view === "workspace" && state.tab === "chats") {
+          renderWorkspace();
+        }
+      }
+    );
+  }
+
+  function loadRealAgents(opts) {
+    opts = opts || {};
+    if (state.demo || !Bridge) {
+      return Promise.resolve();
+    }
+    if (!opts.silent) {
+      state.real.agentsLoading = true;
+      state.real.agentsError = null;
+      if (state.view === "workspace" && state.tab === "agents") {
+        renderWorkspace();
+      }
+    }
+    return Bridge.getAgents().then(
+      function (data) {
+        if (state.demo) return;
+        markRealBridgeStatus(null);
+        state.real.agents = Array.isArray(data && data.agents) ? data.agents : [];
+        state.real.agentsLoaded = true;
+        state.real.agentsLoading = false;
+        state.real.agentsError = null;
+        if (state.view === "workspace" && state.tab === "agents") {
+          renderWorkspace();
+        }
+        if (opts.notify) {
+          showToast("toast.refreshed", "success");
+        }
+      },
+      function (err) {
+        if (state.demo || (err && err.code === "aborted")) return;
+        markRealBridgeStatus(err);
+        state.real.agentsLoading = false;
+        state.real.agentsError = mapBridgeErrorKey(err);
+        if (state.view === "workspace" && state.tab === "agents") {
+          renderWorkspace();
+        }
+      }
+    );
+  }
+
+  function loadRealFiles(projectId, dirPath, opts) {
+    opts = opts || {};
+    if (state.demo || !Bridge) {
+      return Promise.resolve();
+    }
+    var pid = projectId || state.real.activeProjectId || (state.real.projects[0] && state.real.projects[0].id) || "";
+    var targetPath = typeof dirPath === "string" ? dirPath : state.real.filesPath;
+    if (!pid) {
+      state.real.files = [];
+      state.real.filesLoaded = true;
+      state.real.filesLoading = false;
+      state.real.filesError = null;
+      if (state.view === "workspace" && state.tab === "files") {
+        renderWorkspace();
+      }
+      return Promise.resolve();
+    }
+    state.real.activeProjectId = pid;
+    if (!opts.silent) {
+      state.real.filesLoading = true;
+      state.real.filesError = null;
+      if (state.view === "workspace" && state.tab === "files") {
+        renderWorkspace();
+      }
+    }
+    return Bridge.listFiles(pid, targetPath).then(
+      function (data) {
+        if (state.demo) return;
+        markRealBridgeStatus(null);
+        state.real.files = Array.isArray(data && data.entries) ? data.entries : [];
+        state.real.filesPath = (data && data.path) || "";
+        state.real.filesParentPath = data && data.parentPath != null ? data.parentPath : null;
+        state.real.filesProjectTitle = (data && data.projectTitle) || "";
+        state.real.filesTruncated = !!(data && data.truncated);
+        state.real.filesLoaded = true;
+        state.real.filesLoading = false;
+        state.real.filesError = null;
+        if (state.view === "workspace" && state.tab === "files") {
+          renderWorkspace();
+        }
+        if (opts.notify) {
+          showToast("toast.refreshed", "success");
+        }
+      },
+      function (err) {
+        if (state.demo || (err && err.code === "aborted")) return;
+        markRealBridgeStatus(err);
+        state.real.filesLoading = false;
+        state.real.filesError = mapBridgeErrorKey(err);
+        if (state.view === "workspace" && state.tab === "files") {
+          renderWorkspace();
+        }
+      }
+    );
+  }
+
+  function refreshRealActiveTab(opts) {
+    opts = opts || {};
+    if (state.demo) {
+      return;
+    }
+    if (state.overlay && state.overlay.type === "chat" && state.real.activeThread) {
+      loadRealThread(state.overlay.id, { silent: true });
+      return;
+    }
+    if (state.tab === "agents") {
+      loadRealAgents(opts);
+    } else if (state.tab === "files") {
+      loadRealFiles(state.real.activeProjectId, state.real.filesPath, opts);
+    } else if (state.tab === "chats") {
+      loadRealChats(opts);
+    } else if (state.tab === "settings" && Bridge && !opts.silent) {
+      Bridge.status().then(
+        function (info) {
+          markRealBridgeStatus(null);
+          if (info && info.version) {
+            state.real.version = info.version;
+          }
+          if (state.view === "workspace" && state.tab === "settings") {
+            renderWorkspace();
+          }
+          if (opts.notify) {
+            showToast("toast.refreshed", "success");
+          }
+        },
+        function (err) {
+          markRealBridgeStatus(err);
+          if (state.view === "workspace" && state.tab === "settings") {
+            renderWorkspace();
+          }
+        }
+      );
     }
   }
 
   function enterWorkspace() {
     stopConnecting();
     clearOverlayState();
-    state.chats = createDemoChats();
-    state.customChats = [];
-    state.customSeq = 0;
-    state.agents = createAgents();
+    if (state.demo) {
+      state.chats = createDemoChats();
+      state.customChats = [];
+      state.customSeq = 0;
+      state.agents = createAgents();
+    } else {
+      state.chats = [];
+      state.customChats = [];
+      state.customSeq = 0;
+      state.agents = [];
+    }
     state.tab = "chats";
     state.fileFilter = "all";
     state.fileQuery = "";
     setView("workspace");
     renderWorkspace();
+    if (!state.demo) {
+      startRealRefreshLoop();
+    }
     window.scrollTo(0, 0);
     window.requestAnimationFrame(function () {
       positionDockGlider(true);
@@ -2142,7 +2808,7 @@
      Chats tab & thread overlay
      ====================================================================== */
   function allChats() {
-    return state.customChats.concat(state.chats);
+    return state.demo ? state.customChats.concat(state.chats) : state.real.chats;
   }
 
   function findChat(chatId) {
@@ -2152,19 +2818,69 @@
         return chats[i];
       }
     }
+    if (!state.demo && state.real.activeThread && state.real.activeThread.id === chatId && state.real.activeThread.chat) {
+      return state.real.activeThread.chat;
+    }
     return null;
   }
 
   function chatTitle(chat) {
-    return t(chat.titleKey);
+    if (!chat) {
+      return "";
+    }
+    return typeof chat.title === "string" ? chat.title : t(chat.titleKey);
   }
 
   function chatPreview(chat) {
-    return t(chat.previewKey);
+    if (!chat) {
+      return "";
+    }
+    return typeof chat.preview === "string" ? chat.preview : t(chat.previewKey);
+  }
+
+  function chatTimeLabel(chat) {
+    if (!chat) {
+      return "";
+    }
+    if (chat.timeKey) {
+      return t(chat.timeKey);
+    }
+    return formatRelativeTime(chat.updatedAt || chat.createdAt);
   }
 
   function messageText(message) {
     return message && typeof message.text === "string" ? message.text : t(message.textKey);
+  }
+
+  function renderLiveStateCard(iconName, titleKey, bodyKey, opts) {
+    opts = opts || {};
+    var badge = opts.badgeKey ? '<span class="chip chip-sapphire">' + esc(t(opts.badgeKey)) + "</span>" : "";
+    var actions = "";
+    if (opts.showRetry || opts.showEdit || opts.showNewChat) {
+      actions = '<div class="empty-actions">';
+      if (opts.showNewChat) {
+        actions += '<button type="button" class="btn btn-sapphire btn-sm" data-action="new-chat">' + svgIcon("plus", "icon-xs") + "<span>" + esc(t("chats.new")) + "</span></button>";
+      }
+      if (opts.showRetry) {
+        actions += '<button type="button" class="btn btn-sapphire btn-sm" data-action="refresh-live">' + svgIcon("refresh", "icon-xs") + "<span>" + esc(t("live.retry")) + "</span></button>";
+      }
+      if (opts.showEdit) {
+        actions += '<button type="button" class="btn btn-ghost btn-sm" data-action="edit-connection">' + svgIcon("link", "icon-xs") + "<span>" + esc(t("settings.connection.edit")) + "</span></button>";
+      }
+      actions += "</div>";
+    }
+    return (
+      '<section class="empty-state glass-card">' +
+        '<div class="empty-visual" aria-hidden="true">' +
+          '<span class="empty-ring er1"></span><span class="empty-ring er2"></span>' +
+          svgIcon(iconName, "") +
+        "</div>" +
+        badge +
+        "<h2>" + esc(t(titleKey)) + "</h2>" +
+        (bodyKey ? "<p>" + esc(t(bodyKey)) + "</p>" : "") +
+        actions +
+      "</section>"
+    );
   }
 
   function renderChatCard(chat) {
@@ -2174,16 +2890,16 @@
         '<span class="chat-rail" aria-hidden="true"></span>' +
         '<span class="chat-top">' +
           renderStatusChip(chat.status) +
-          '<span class="chat-time">' + esc(t(chat.timeKey)) + "</span>" +
+          '<span class="chat-time">' + esc(chatTimeLabel(chat)) + "</span>" +
         "</span>" +
         '<span class="chat-title">' + esc(chatTitle(chat)) + "</span>" +
         '<span class="chat-preview">' + esc(chatPreview(chat)) + "</span>" +
         '<span class="chat-foot">' +
           '<span class="chat-repo">' +
             svgIcon("git-branch", "icon-xs") +
-            '<span class="mono" dir="ltr">' + esc(chat.repo) + "</span>" +
+            '<span class="mono" dir="ltr">' + esc(chat.repo || "Workspace") + "</span>" +
             '<span class="repo-sep" aria-hidden="true">/</span>' +
-            '<span class="mono" dir="ltr">' + esc(chat.branch) + "</span>" +
+            '<span class="mono" dir="ltr">' + esc(chat.branch || "main") + "</span>" +
           "</span>" +
           '<span class="chat-end">' + unread + svgIcon("chevron-right", "icon-sm chat-arrow dir-flip") + "</span>" +
         "</span>" +
@@ -2192,9 +2908,6 @@
   }
 
   function renderChatsTab() {
-    if (!state.demo) {
-      return renderEmptyState("chats");
-    }
     var chats = allChats();
     var running = 0;
     var waiting = 0;
@@ -2209,11 +2922,33 @@
       }
     });
 
+    var refreshBtn = !state.demo
+      ? '<button type="button" class="btn btn-ghost btn-sm" data-action="refresh-live" aria-label="' + esc(t("live.refresh")) + '">' +
+          svgIcon("refresh", "icon-xs") +
+          "<span>" + esc(t("live.refresh")) + "</span>" +
+        "</button>"
+      : "";
     var newChatBtn =
-      '<button type="button" class="btn btn-sapphire btn-sm" data-action="new-chat">' +
+      refreshBtn +
+      '<button type="button" class="btn btn-sapphire btn-sm" data-action="new-chat"' + (!state.demo && state.real.creatingChat ? " disabled" : "") + ">" +
         svgIcon("plus", "icon-sm") +
         "<span>" + esc(t("chats.new")) + "</span>" +
       "</button>";
+
+    if (!state.demo) {
+      if (state.real.chatsLoading && !state.real.chatsLoaded) {
+        return renderTabHead("chats.eyebrow", "chats.title", "chats.sub", newChatBtn) +
+          renderLiveStateCard("chat", "live.loading", "", { badgeKey: "live.badge" });
+      }
+      if (state.real.chatsError && !chats.length) {
+        return renderTabHead("chats.eyebrow", "chats.title", "chats.sub", newChatBtn) +
+          renderLiveStateCard("alert", "live.error.title", state.real.chatsError, { showRetry: true, showEdit: true });
+      }
+      if (!chats.length) {
+        return renderTabHead("chats.eyebrow", "chats.title", "chats.sub", newChatBtn) +
+          renderLiveStateCard("chat", "live.chats.emptyTitle", "live.chats.emptyBody", { badgeKey: "live.badge", showNewChat: true });
+      }
+    }
 
     var summary =
       '<div class="summary-row">' +
@@ -2252,8 +2987,26 @@
 
   function renderMessages(chat) {
     var user = currentUser();
+    var isReal = !state.demo;
+    var realThread = isReal ? state.real.activeThread : null;
+    if (isReal && realThread && realThread.loading && (!realThread.messages || !realThread.messages.length)) {
+      return '<div class="thread-day"><span>' + esc(t("live.chats.loading")) + "</span></div>";
+    }
+    if (isReal && realThread && realThread.error && (!realThread.messages || !realThread.messages.length)) {
+      return (
+        '<div class="notice notice-error" role="alert">' +
+          '<span class="notice-icon" aria-hidden="true">' + svgIcon("alert", "icon-xs") + "</span>" +
+          '<span class="notice-copy">' + esc(t(realThread.error)) + "</span>" +
+        "</div>"
+      );
+    }
+    var messages = isReal ? ((realThread && realThread.messages) || []) : (chat.messages || []);
+    if (isReal && !messages.length) {
+      return '<div class="thread-day"><span>' + esc(t("live.chats.emptyMessages")) + "</span></div>";
+    }
     var html = '<div class="thread-day"><span>' + esc(t("chats.thread.today")) + "</span></div>";
-    chat.messages.forEach(function (message) {
+    messages.forEach(function (message) {
+      var timeLabel = message.timeKey ? t(message.timeKey) : (formatRelativeTime(message.timestamp) || t("time.now"));
       if (message.role === "tool") {
         html +=
           '<div class="tool-event">' +
@@ -2270,7 +3023,7 @@
             '<span class="msg-avatar" aria-hidden="true">' + esc(user.initial) + "</span>" +
             '<div class="msg-col">' +
               '<div class="msg-bubble">' + esc(messageText(message)) + "</div>" +
-              '<span class="msg-meta">' + esc(t("chats.thread.you")) + " · " + esc(t(message.timeKey || "time.now")) + "</span>" +
+              '<span class="msg-meta">' + esc(t("chats.thread.you")) + " · " + esc(timeLabel) + "</span>" +
             "</div>" +
           "</div>";
       } else {
@@ -2279,7 +3032,7 @@
             '<span class="msg-avatar" aria-hidden="true">T3</span>' +
             '<div class="msg-col">' +
               '<div class="msg-bubble">' + esc(messageText(message)) + "</div>" +
-              '<span class="msg-meta">' + esc(t("chats.thread.agent")) + " · " + esc(t(message.timeKey || "time.now")) + "</span>" +
+              '<span class="msg-meta">' + esc(t("chats.thread.agent")) + " · " + esc(timeLabel) + "</span>" +
             "</div>" +
           "</div>";
       }
@@ -2291,11 +3044,21 @@
           '<span class="typing-label">' + esc(t("chats.thread.working")) + "</span>" +
         "</div>";
     }
+    if (isReal && realThread && realThread.sendError) {
+      html +=
+        '<div class="notice notice-error" role="alert">' +
+          '<span class="notice-icon" aria-hidden="true">' + svgIcon("alert", "icon-xs") + "</span>" +
+          '<span class="notice-copy">' + esc(t(realThread.sendError)) + "</span>" +
+        "</div>";
+    }
     return html;
   }
 
   function renderThreadOverlay(chat) {
     var placeholder = t("chats.thread.placeholder");
+    var tagKey = state.demo ? "chats.thread.demoTag" : "live.chats.threadTag";
+    var sending = !state.demo && state.real.activeThread && state.real.activeThread.sending;
+    var draft = (!state.demo && state.real.activeThread && state.real.activeThread.draft) || "";
     return (
       '<div class="overlay" data-overlay="chat" role="dialog" aria-modal="true" aria-labelledby="thread-title">' +
         '<div class="overlay-backdrop" data-close-overlay></div>' +
@@ -2304,21 +3067,65 @@
             '<div class="thread-heading">' +
               '<div class="thread-meta">' +
                 renderStatusChip(chat.status) +
-                '<span class="chat-time">' + esc(t(chat.timeKey)) + "</span>" +
+                '<span class="chat-time">' + esc(chatTimeLabel(chat)) + "</span>" +
               "</div>" +
               '<h2 id="thread-title">' + esc(chatTitle(chat)) + "</h2>" +
-              '<p><span class="mono" dir="ltr">' + esc(chat.repo + " / " + chat.branch) + "</span> · " + esc(t("chats.thread.demoTag")) + "</p>" +
+              '<p><span class="mono" dir="ltr">' + esc((chat.repo || "Workspace") + " / " + (chat.branch || "main")) + "</span> · " + esc(t(tagKey)) + "</p>" +
             "</div>" +
-            '<span class="thread-badge">' + svgIcon("zap", "icon-xs") + esc(t("chats.thread.demoTag")) + "</span>" +
+            '<span class="thread-badge">' + svgIcon("zap", "icon-xs") + esc(t(tagKey)) + "</span>" +
             '<button type="button" class="icon-btn" data-close-overlay aria-label="' + esc(t("chats.thread.back")) + '">' + svgIcon("x", "icon-sm") + "</button>" +
           "</header>" +
           '<div class="thread-body" id="thread-body">' + renderMessages(chat) + "</div>" +
           '<form class="composer" id="thread-form" novalidate>' +
-            '<textarea id="thread-input" name="message" rows="1" maxlength="4000" placeholder="' + esc(placeholder) + '" aria-label="' + esc(placeholder) + '"></textarea>' +
-            '<button type="submit" class="send-btn" aria-label="' + esc(t("chats.thread.send")) + '">' + svgIcon("send", "icon-sm dir-flip") + "</button>" +
+            '<textarea id="thread-input" name="message" rows="1" maxlength="4000" placeholder="' + esc(placeholder) + '" aria-label="' + esc(placeholder) + '"' + (sending ? " disabled" : "") + ">" + esc(draft) + "</textarea>" +
+            '<button type="submit" class="send-btn" aria-label="' + esc(t("chats.thread.send")) + '"' + (sending ? " disabled" : "") + ">" + svgIcon("send", "icon-sm dir-flip") + "</button>" +
           "</form>" +
         "</section>" +
       "</div>"
+    );
+  }
+
+  function loadRealThread(threadId, opts) {
+    opts = opts || {};
+    if (state.demo || !Bridge) {
+      return Promise.resolve();
+    }
+    return Bridge.getChat(threadId).then(
+      function (data) {
+        if (state.demo || !state.overlay || state.overlay.type !== "chat" || state.overlay.id !== threadId) {
+          return;
+        }
+        markRealBridgeStatus(null);
+        var current = state.real.activeThread || { id: threadId, sending: false, sendError: null, draft: "" };
+        var existingInput = $("#thread-input");
+        var draftText = opts.clearDraft
+          ? ""
+          : (existingInput && !current.sending ? existingInput.value : current.draft || "");
+        var scrollInfo = captureOverlayScroll();
+        state.real.activeThread = {
+          id: threadId,
+          chat: (data && data.chat) || current.chat || findChat(threadId),
+          messages: Array.isArray(data && data.messages) ? data.messages : [],
+          loading: false,
+          error: null,
+          sending: current.sending,
+          sendError: current.sendError,
+          draft: draftText
+        };
+        renderOverlay({ restoreScroll: opts.silent ? scrollInfo : null, skipFocus: !!opts.silent });
+      },
+      function (err) {
+        if (state.demo || (err && err.code === "aborted")) return;
+        if (!state.overlay || state.overlay.type !== "chat" || state.overlay.id !== threadId) {
+          return;
+        }
+        markRealBridgeStatus(err);
+        if (state.real.activeThread) {
+          state.real.activeThread.loading = false;
+          state.real.activeThread.error = mapBridgeErrorKey(err);
+          renderOverlay({ skipFocus: !!opts.silent });
+        }
+      }
     );
   }
 
@@ -2355,7 +3162,7 @@
         focusSelector(target);
       }
     } else if (state.overlay.type === "file") {
-      var file = findFile(state.overlay.id);
+      var file = state.demo ? findFile(state.overlay.id) : state.real.activeFile;
       if (!file) {
         clearOverlayState();
         return;
@@ -2376,7 +3183,7 @@
 
   function openChatOverlay(chatId, opener) {
     var chat = findChat(chatId);
-    if (!chat || !state.demo) {
+    if (!chat) {
       return;
     }
     chat.unread = 0;
@@ -2384,6 +3191,21 @@
     state.overlay = { type: "chat", id: chatId, lastFocus: lastFocus };
     state.activeChatId = chatId;
     state.filePreviewId = null;
+    if (!state.demo) {
+      state.real.activeThread = {
+        id: chatId,
+        chat: chat,
+        messages: [],
+        loading: true,
+        error: null,
+        sending: false,
+        sendError: null,
+        draft: ""
+      };
+      renderOverlay({});
+      loadRealThread(chatId, {});
+      return;
+    }
     renderOverlay({});
   }
 
@@ -2408,12 +3230,50 @@
   }
 
   function openNewChat() {
-    if (!state.demo) {
+    if (state.demo) {
+      var chat = createCustomChat();
+      renderWorkspace();
+      openChatOverlay(chat.id, null);
       return;
     }
-    var chat = createCustomChat();
+    if (!Bridge || state.real.creatingChat) {
+      return;
+    }
+    state.real.creatingChat = true;
     renderWorkspace();
-    openChatOverlay(chat.id, null);
+    Bridge.createChat({ projectId: state.real.activeProjectId || undefined }).then(
+      function (res) {
+        state.real.creatingChat = false;
+        if (state.demo) return;
+        markRealBridgeStatus(null);
+        var createdChat = res && res.chat ? res.chat : null;
+        if (createdChat && createdChat.id) {
+          state.real.chats = [createdChat].concat(state.real.chats.filter(function (c) { return c.id !== createdChat.id; }));
+          renderWorkspace();
+          showToast("toast.chatCreated", "success");
+          openChatOverlay(createdChat.id, null);
+          loadRealChats({ silent: true });
+        } else {
+          renderWorkspace();
+          showToast("live.chats.newFailed", "error");
+        }
+      },
+      function (err) {
+        state.real.creatingChat = false;
+        if (state.demo || (err && err.code === "aborted")) return;
+        markRealBridgeStatus(err);
+        renderWorkspace();
+        var key = "live.chats.newFailed";
+        if (err && err.code === "no_project") {
+          key = "live.chats.noProject";
+        } else if (err && err.code === "no_provider_model") {
+          key = "live.chats.noProvider";
+        } else if (isRepairError(err)) {
+          key = "connect.error.repair";
+        }
+        showToast(key, "error");
+      }
+    );
   }
 
   function handleThreadSubmit(event) {
@@ -2431,15 +3291,56 @@
     if (!chat) {
       return;
     }
-    chat.messages.push({ role: "user", text: value, timeKey: "time.now" });
-    chat.messages.push({ role: "agent", textKey: "demo.autoReply", timeKey: "time.now" });
-    chat.previewKey = "demo.autoReply";
-    chat.timeKey = "time.now";
-    if (chat.isCustom) {
-      chat.status = "needs_input";
+    if (state.demo) {
+      chat.messages.push({ role: "user", text: value, timeKey: "time.now" });
+      chat.messages.push({ role: "agent", textKey: "demo.autoReply", timeKey: "time.now" });
+      chat.previewKey = "demo.autoReply";
+      chat.timeKey = "time.now";
+      if (chat.isCustom) {
+        chat.status = "needs_input";
+      }
+      renderOverlay({ focusSelector: "#thread-input" });
+      showToast("toast.demoOnly", "success");
+      return;
     }
-    renderOverlay({ focusSelector: "#thread-input" });
-    showToast("toast.demoOnly", "success");
+    var thread = state.real.activeThread;
+    if (!Bridge || !thread || thread.sending) {
+      return;
+    }
+    var threadId = chat.id;
+    thread.sending = true;
+    thread.sendError = null;
+    thread.draft = value;
+    renderOverlay({ skipFocus: true });
+    Bridge.sendMessage(threadId, value).then(
+      function () {
+        if (state.demo || !state.real.activeThread || state.real.activeThread.id !== threadId) {
+          return;
+        }
+        markRealBridgeStatus(null);
+        state.real.activeThread.sending = false;
+        state.real.activeThread.sendError = null;
+        state.real.activeThread.draft = "";
+        showToast("toast.messageSent", "success");
+        loadRealThread(threadId, { clearDraft: true }).then(function () {
+          if (state.overlay && state.overlay.type === "chat" && state.overlay.id === threadId) {
+            focusSelector("#thread-input");
+          }
+        });
+        loadRealChats({ silent: true });
+      },
+      function (err) {
+        if (state.demo || (err && err.code === "aborted")) return;
+        markRealBridgeStatus(err);
+        if (state.real.activeThread && state.real.activeThread.id === threadId) {
+          state.real.activeThread.sending = false;
+          state.real.activeThread.sendError = isRepairError(err) ? "connect.error.repair" : "live.chats.sendFailed";
+          state.real.activeThread.draft = value;
+          renderOverlay({ focusSelector: "#thread-input" });
+        }
+        showToast(isRepairError(err) ? "connect.error.repair" : "live.chats.sendFailed", "error");
+      }
+    );
   }
 
   function closeOverlay(opts) {
@@ -2575,9 +3476,109 @@
     );
   }
 
+  function renderLiveAgentStat(labelKey, value, iconName, toneClass, unitOneKey, unitManyKey) {
+    return (
+      '<div class="agent-stat glass-card' + (toneClass ? " " + toneClass : "") + '">' +
+        '<div class="agent-stat-top">' +
+          '<span class="agent-stat-icon">' + svgIcon(iconName, "icon-sm") + "</span>" +
+          "<span>" + esc(t(labelKey)) + "</span>" +
+        "</div>" +
+        '<div class="agent-stat-value">' + esc(value) + "<small>" + esc(t(Number(value) === 1 ? unitOneKey : unitManyKey)) + "</small></div>" +
+      "</div>"
+    );
+  }
+
+  function renderLiveProviderCard(provider) {
+    var status = provider.status || "done";
+    var progress = status === "paused" ? 0 : (status === "needs_input" ? 50 : 100);
+    var glyph = status === "running" ? "activity" : (status === "needs_input" ? "alert" : (status === "paused" ? "cpu" : "check-circle"));
+    var glyphTone = status === "needs_input" ? "tone-ruby" : (status === "paused" ? "tone-silver" : "");
+    var descParts = [t("live.agents.driver") + ": " + (provider.driver || provider.id)];
+    if (provider.version) {
+      descParts.push(t("live.agents.version") + " " + provider.version);
+    }
+    var stateText = status === "paused"
+      ? t("live.agents.unavailable")
+      : (status === "needs_input" ? t("live.agents.authNeeded") : t("live.agents.available"));
+    if (provider.message) {
+      stateText = stateText + " · " + provider.message;
+    }
+    var modelsLabel = t("live.agents.modelsCount", { n: Number(provider.modelCount) || 0 });
+    return (
+      '<article class="agent-card glass-card tone-' + esc(status) + '" data-agent-id="' + esc(provider.id) + '">' +
+        '<div class="agent-main">' +
+          '<span class="agent-glyph' + (glyphTone ? " " + esc(glyphTone) : "") + '">' + svgIcon(glyph, "icon-sm") + "</span>" +
+          '<div class="agent-title-wrap">' +
+            "<h2>" + esc(provider.name || provider.id) + "</h2>" +
+            "<p>" + esc(descParts.join(" · ")) + "</p>" +
+          "</div>" +
+          renderStatusChip(status) +
+        "</div>" +
+        '<div class="agent-progress">' +
+          '<div class="meter-head">' +
+            "<span>" + esc(stateText) + "</span>" +
+            '<span class="mono" dir="ltr">' + esc(modelsLabel) + "</span>" +
+          "</div>" +
+          '<div class="progress-track" role="progressbar" aria-label="' + esc(provider.name || provider.id) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + progress + '">' +
+            '<span class="progress-fill' + (status === "paused" ? " is-paused" : "") + '" data-progress="' + progress + '"></span>' +
+          "</div>" +
+        "</div>" +
+        '<div class="agent-foot">' +
+          '<span class="agent-elapsed">' +
+            svgIcon("cpu", "icon-xs") +
+            "<span>" + esc(t("live.agents.stat.threads")) + ": " + esc(provider.activeThreads || 0) + "</span>" +
+            (provider.defaultModel ? '<span class="mono" dir="ltr">· ' + esc(provider.defaultModel) + "</span>" : "") +
+          "</span>" +
+        "</div>" +
+      "</article>"
+    );
+  }
+
   function renderAgentsTab() {
     if (!state.demo) {
-      return renderEmptyState("agents");
+      var refreshBtn =
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="refresh-live" aria-label="' + esc(t("live.refresh")) + '">' +
+          svgIcon("refresh", "icon-xs") +
+          "<span>" + esc(t("live.refresh")) + "</span>" +
+        "</button>";
+      var providers = state.real.agents || [];
+      if (state.real.agentsLoading && !state.real.agentsLoaded) {
+        return renderTabHead("agents.eyebrow", "agents.title", "agents.sub", refreshBtn) +
+          renderLiveStateCard("sparkles", "live.loading", "", { badgeKey: "live.badge" });
+      }
+      if (state.real.agentsError && !providers.length) {
+        return renderTabHead("agents.eyebrow", "agents.title", "agents.sub", refreshBtn) +
+          renderLiveStateCard("alert", "live.error.title", state.real.agentsError, { showRetry: true, showEdit: true });
+      }
+      if (!providers.length) {
+        return renderTabHead("agents.eyebrow", "agents.title", "agents.sub", refreshBtn) +
+          renderLiveStateCard("sparkles", "live.agents.emptyTitle", "live.agents.emptyBody", { badgeKey: "live.badge", showRetry: true });
+      }
+      var readyCount = 0;
+      var attentionCount = 0;
+      var threadCount = 0;
+      var modelCount = 0;
+      providers.forEach(function (p) {
+        if (p.status === "running" || p.status === "done") {
+          readyCount += 1;
+        } else {
+          attentionCount += 1;
+        }
+        threadCount += Number(p.activeThreads) || 0;
+        modelCount += Number(p.modelCount) || 0;
+      });
+      var liveStats =
+        '<div class="agent-stats">' +
+          renderLiveAgentStat("live.agents.stat.ready", readyCount, "check-circle", "tone-blue", "live.agents.unit.provider", "live.agents.unit.providers") +
+          renderLiveAgentStat("live.agents.stat.attention", attentionCount, "alert", "tone-ruby", "live.agents.unit.provider", "live.agents.unit.providers") +
+          renderLiveAgentStat("live.agents.stat.threads", threadCount, "activity", "", "live.agents.unit.chat", "live.agents.unit.chats") +
+          renderLiveAgentStat("live.agents.stat.models", modelCount, "cpu", "", "live.agents.unit.model", "live.agents.unit.models") +
+        "</div>";
+      return (
+        renderTabHead("agents.eyebrow", "agents.title", "agents.sub", refreshBtn) +
+        liveStats +
+        '<div class="agent-list">' + providers.map(renderLiveProviderCard).join("") + "</div>"
+      );
     }
     var active = 0;
     var needs = 0;
@@ -2650,39 +3651,62 @@
      Files tab & file preview overlay
      ====================================================================== */
   function visibleFiles() {
+    var source = state.demo ? FILE_DATA : (state.real.files || []);
     var query = state.fileQuery.trim().toLowerCase();
-    return FILE_DATA.filter(function (file) {
-      if (state.fileFilter !== "all" && file.type !== state.fileFilter) {
-        return false;
+    return source.filter(function (file) {
+      if (state.fileFilter !== "all") {
+        if (!state.demo && file.kind === "directory") {
+          return false;
+        }
+        if (file.type !== state.fileFilter) {
+          return false;
+        }
       }
       if (!query) {
         return true;
       }
-      var haystack = (file.name + " " + file.path + " " + file.type + " " + file.size).toLowerCase();
+      var haystack = ((file.name || "") + " " + (file.path || "") + " " + (file.type || "") + " " + (file.size || "")).toLowerCase();
       return haystack.indexOf(query) !== -1;
     });
   }
 
   function renderFileRow(file) {
+    if (!state.demo && file.kind === "directory") {
+      return (
+        '<button type="button" class="file-row glass-card" data-action="file-dir" data-path="' + esc(file.path) + '">' +
+          '<span class="file-ico type-config">' + svgIcon("folder", "icon-sm") + "</span>" +
+          '<span class="file-main">' +
+            '<span class="file-name">' + esc(file.name) + "</span>" +
+            '<span class="file-path mono" dir="ltr">' + esc(file.path) + "</span>" +
+          "</span>" +
+          '<span class="file-meta">' +
+            "<span>" + esc(t("live.files.folder")) + "</span>" +
+          "</span>" +
+          '<span class="file-arrow">' + svgIcon("chevron-right", "icon-sm dir-flip") + "</span>" +
+        "</button>"
+      );
+    }
+    var idVal = state.demo ? file.id : file.path;
+    var metaHtml = state.demo
+      ? '<span class="file-size">' + esc(file.size) + "</span><span>" + esc(t("files.preview.lines", { n: file.code.length })) + "</span>"
+      : "<span>" + esc(t("files.filter." + (file.type || "code"))) + "</span>";
     return (
-      '<button type="button" class="file-row glass-card" data-action="open-file" data-file-id="' + esc(file.id) + '">' +
-        '<span class="file-ico type-' + esc(file.type) + '">' + svgIcon(file.icon, "icon-sm") + "</span>" +
+      '<button type="button" class="file-row glass-card" data-action="open-file" data-file-id="' + esc(idVal) + '">' +
+        '<span class="file-ico type-' + esc(file.type || "code") + '">' + svgIcon(file.icon || "file-code", "icon-sm") + "</span>" +
         '<span class="file-main">' +
           '<span class="file-name">' + esc(file.name) + "</span>" +
           '<span class="file-path mono" dir="ltr">' + esc(file.path) + "</span>" +
         "</span>" +
-        '<span class="file-meta">' +
-          '<span class="file-size">' + esc(file.size) + "</span>" +
-          "<span>" + esc(t("files.preview.lines", { n: file.code.length })) + "</span>" +
-        "</span>" +
+        '<span class="file-meta">' + metaHtml + "</span>" +
         '<span class="file-arrow">' + svgIcon("chevron-right", "icon-sm dir-flip") + "</span>" +
       "</button>"
     );
   }
 
   function renderFileResultsHtml() {
+    var source = state.demo ? FILE_DATA : (state.real.files || []);
     var files = visibleFiles();
-    var total = FILE_DATA.length;
+    var total = source.length;
     var count = '<p class="file-list-head" id="file-count" aria-live="polite"><span>' +
       esc(t("files.count", { shown: files.length, total: total })) +
       "</span></p>";
@@ -2708,11 +3732,32 @@
   }
 
   function renderFilesTab() {
+    var source = state.demo ? FILE_DATA : (state.real.files || []);
     if (!state.demo) {
-      return renderEmptyState("files");
+      var refreshBtn =
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="refresh-live" aria-label="' + esc(t("live.refresh")) + '">' +
+          svgIcon("refresh", "icon-xs") +
+          "<span>" + esc(t("live.refresh")) + "</span>" +
+        "</button>";
+      if (state.real.filesLoading && !state.real.filesLoaded) {
+        return renderTabHead("files.eyebrow", "files.title", "files.sub", refreshBtn) +
+          renderLiveStateCard("folder", "live.loading", "", { badgeKey: "live.badge" });
+      }
+      if (state.real.filesError && !source.length) {
+        return renderTabHead("files.eyebrow", "files.title", "files.sub", refreshBtn) +
+          renderLiveStateCard("alert", "live.error.title", state.real.filesError, { showRetry: true, showEdit: true });
+      }
+      if (!state.real.activeProjectId) {
+        return renderTabHead("files.eyebrow", "files.title", "files.sub", refreshBtn) +
+          renderLiveStateCard("folder", "live.files.noProject", "live.chats.noProject", { badgeKey: "live.badge", showRetry: true });
+      }
     }
-    var counts = { all: FILE_DATA.length, code: 0, docs: 0, config: 0 };
-    FILE_DATA.forEach(function (file) {
+
+    var counts = { all: source.length, code: 0, docs: 0, config: 0 };
+    source.forEach(function (file) {
+      if (file.kind === "directory") {
+        return;
+      }
       counts[file.type] = (counts[file.type] || 0) + 1;
     });
     var chips = ["all", "code", "docs", "config"].map(function (filter) {
@@ -2724,6 +3769,28 @@
         "</button>"
       );
     }).join("");
+
+    var liveNavHtml = "";
+    if (!state.demo) {
+      var projChips = "";
+      if (state.real.projects.length > 1) {
+        projChips = '<div class="filter-chips" role="group" aria-label="' + esc(t("live.files.projectLabel")) + '">' +
+          state.real.projects.map(function (proj) {
+            var active = proj.id === state.real.activeProjectId;
+            return '<button type="button" class="filter-chip' + (active ? " is-active" : "") + '" data-action="file-project" data-project-id="' + esc(proj.id) + '" aria-pressed="' + String(active) + '">' + esc(proj.title) + "</button>";
+          }).join("") +
+        "</div>";
+      }
+      var dirBar =
+        '<div class="summary-row">' +
+          '<span class="summary-pill tone-blue">' + svgIcon("folder", "icon-xs") + '<span class="mono" dir="ltr">' + esc(state.real.filesProjectTitle || "Workspace") + (state.real.filesPath ? "/" + esc(state.real.filesPath) : "") + "</span></span>" +
+          (state.real.filesParentPath !== null
+            ? '<button type="button" class="btn btn-ghost btn-sm" data-action="file-dir" data-path="' + esc(state.real.filesParentPath) + '">' + svgIcon("arrow-left", "icon-xs dir-flip") + "<span>" + esc(t("live.files.up")) + "</span></button>"
+            : "") +
+        "</div>";
+      liveNavHtml = projChips + dirBar;
+    }
+
     var toolbar =
       '<div class="files-toolbar glass-card">' +
         '<label class="search-box">' +
@@ -2732,10 +3799,20 @@
         "</label>" +
         '<div class="filter-chips" role="group" aria-label="' + esc(t("files.filter.label")) + '">' + chips + "</div>" +
       "</div>";
+    var headActions = !state.demo
+      ? '<button type="button" class="btn btn-ghost btn-sm" data-action="refresh-live" aria-label="' + esc(t("live.refresh")) + '">' +
+          svgIcon("refresh", "icon-xs") +
+          "<span>" + esc(t("live.refresh")) + "</span>" +
+        "</button>"
+      : "";
+    var resultsHtml = (!state.demo && !source.length)
+      ? renderLiveStateCard("folder", "live.files.emptyTitle", "live.files.emptyBody", { showRetry: true })
+      : '<div id="file-results">' + renderFileResultsHtml() + "</div>";
     return (
-      renderTabHead("files.eyebrow", "files.title", "files.sub", "") +
+      renderTabHead("files.eyebrow", "files.title", "files.sub", headActions) +
+      liveNavHtml +
       toolbar +
-      '<div id="file-results">' + renderFileResultsHtml() + "</div>"
+      resultsHtml
     );
   }
 
@@ -2794,42 +3871,68 @@
   }
 
   function renderFileOverlay(file) {
-    var chat = findChat(file.chatId);
-    var relatedTitle = chat ? chatTitle(chat) : file.chatId;
+    var isDemo = state.demo;
+    var chat = isDemo && file.chatId ? findChat(file.chatId) : null;
+    var relatedTitle = chat ? chatTitle(chat) : (file.chatId || "");
+    var lines = Array.isArray(file.code) ? file.code : [];
+    var sizeText = file.size || (file.byteLength != null ? formatBytes(file.byteLength) : "");
+    var bodyHtml = "";
+    if (!isDemo && file.loading) {
+      bodyHtml = '<div class="thread-day"><span>' + esc(t("live.files.loading")) + "</span></div>";
+    } else if (!isDemo && file.error) {
+      bodyHtml =
+        '<div class="notice notice-error" role="alert">' +
+          '<span class="notice-icon" aria-hidden="true">' + svgIcon("alert", "icon-xs") + "</span>" +
+          '<span class="notice-copy">' + esc(t(file.error)) + "</span>" +
+        "</div>";
+    } else {
+      bodyHtml = "<pre><code>" + renderCodeLines({ code: lines, type: file.type || "code" }) + "</code></pre>";
+    }
+    var metaHtml = "";
+    if (isDemo) {
+      metaHtml =
+        "<span>" + esc(t("files.preview.lines", { n: lines.length })) + "</span>" +
+        '<span aria-hidden="true">·</span>' +
+        "<span>" + esc(sizeText) + "</span>" +
+        '<span class="agent-byline">' +
+          svgIcon("sparkles", "icon-xs") +
+          "<span>" + esc(t("files.preview.writtenBy")) + "</span> " +
+          "<bdi>" + esc(relatedTitle) + "</bdi>" +
+        "</span>";
+    } else if (!file.loading && !file.error) {
+      metaHtml =
+        "<span>" + esc(t("files.preview.lines", { n: file.lineCount || lines.length })) + "</span>" +
+        (sizeText ? '<span aria-hidden="true">·</span><span>' + esc(sizeText) + "</span>" : "") +
+        (file.truncated ? '<span aria-hidden="true">·</span><span>' + esc(t("live.files.truncated")) + "</span>" : "");
+    }
+    var askBtn = isDemo && file.chatId
+      ? '<button type="button" class="btn btn-sapphire btn-sm" data-action="file-ask" data-chat-id="' + esc(file.chatId) + '">' +
+          svgIcon("chat", "icon-xs") +
+          "<span>" + esc(t("files.preview.ask")) + "</span>" +
+        "</button>"
+      : "";
     return (
       '<div class="overlay" data-overlay="file" role="dialog" aria-modal="true" aria-labelledby="file-sheet-title">' +
         '<div class="overlay-backdrop" data-close-overlay></div>' +
         '<section class="sheet file-sheet" tabindex="-1">' +
           '<header class="file-sheet-head">' +
-            '<span class="file-ico type-' + esc(file.type) + '">' + svgIcon(file.icon, "icon-sm") + "</span>" +
+            '<span class="file-ico type-' + esc(file.type || "code") + '">' + svgIcon(file.icon || "file-code", "icon-sm") + "</span>" +
             '<div class="file-sheet-title">' +
               '<h2 id="file-sheet-title" class="mono" dir="ltr">' + esc(file.name) + "</h2>" +
               '<p class="mono" dir="ltr">' + esc(file.path) + "</p>" +
             "</div>" +
             '<button type="button" class="icon-btn" data-close-overlay aria-label="' + esc(t("chats.thread.back")) + '">' + svgIcon("x", "icon-sm") + "</button>" +
           "</header>" +
-          '<div class="file-sheet-meta">' +
-            "<span>" + esc(t("files.preview.lines", { n: file.code.length })) + "</span>" +
-            '<span aria-hidden="true">·</span>' +
-            "<span>" + esc(file.size) + "</span>" +
-            '<span class="agent-byline">' +
-              svgIcon("sparkles", "icon-xs") +
-              "<span>" + esc(t("files.preview.writtenBy")) + "</span> " +
-              "<bdi>" + esc(relatedTitle) + "</bdi>" +
-            "</span>" +
-          "</div>" +
+          (metaHtml ? '<div class="file-sheet-meta">' + metaHtml + "</div>" : "") +
           '<div class="code-view" tabindex="0" role="region" aria-label="' + esc(t("files.preview.codeLabel")) + '">' +
-            "<pre><code>" + renderCodeLines(file) + "</code></pre>" +
+            bodyHtml +
           "</div>" +
           '<footer class="file-sheet-foot">' +
             '<button type="button" class="btn btn-ghost btn-sm" data-action="copy-path" data-path="' + esc(file.path) + '">' +
               svgIcon("copy", "icon-xs") +
               "<span>" + esc(t("files.preview.copy")) + "</span>" +
             "</button>" +
-            '<button type="button" class="btn btn-sapphire btn-sm" data-action="file-ask" data-chat-id="' + esc(file.chatId) + '">' +
-              svgIcon("chat", "icon-xs") +
-              "<span>" + esc(t("files.preview.ask")) + "</span>" +
-            "</button>" +
+            askBtn +
           "</footer>" +
         "</section>" +
       "</div>"
@@ -2848,15 +3951,94 @@
   }
 
   function openFileOverlay(fileId, opener) {
-    var file = findFile(fileId);
-    if (!file || !state.demo) {
+    if (state.demo) {
+      var file = findFile(fileId);
+      if (!file) {
+        return;
+      }
+      var lastFocus = opener || (state.overlay && state.overlay.lastFocus) || getActiveTrigger();
+      state.overlay = { type: "file", id: fileId, lastFocus: lastFocus };
+      state.filePreviewId = fileId;
+      state.activeChatId = null;
+      renderOverlay({});
       return;
     }
-    var lastFocus = opener || (state.overlay && state.overlay.lastFocus) || getActiveTrigger();
-    state.overlay = { type: "file", id: fileId, lastFocus: lastFocus };
-    state.filePreviewId = fileId;
+    if (!Bridge || !fileId || !state.real.activeProjectId) {
+      return;
+    }
+    var relPath = String(fileId);
+    var entry = null;
+    for (var i = 0; i < state.real.files.length; i += 1) {
+      if (state.real.files[i].path === relPath) {
+        entry = state.real.files[i];
+        break;
+      }
+    }
+    var name = (entry && entry.name) || relPath.split("/").pop() || relPath;
+    var lastRealFocus = opener || (state.overlay && state.overlay.lastFocus) || getActiveTrigger();
+    state.real.activeFile = {
+      projectId: state.real.activeProjectId,
+      path: relPath,
+      name: name,
+      type: (entry && entry.type) || "code",
+      icon: (entry && entry.icon) || "file-code",
+      code: [],
+      byteLength: null,
+      lineCount: 0,
+      truncated: false,
+      loading: true,
+      error: null
+    };
+    state.overlay = { type: "file", id: relPath, lastFocus: lastRealFocus };
+    state.filePreviewId = relPath;
     state.activeChatId = null;
     renderOverlay({});
+
+    var pid = state.real.activeProjectId;
+    Bridge.readFile(pid, relPath).then(
+      function (data) {
+        if (state.demo || !state.overlay || state.overlay.type !== "file" || state.overlay.id !== relPath) {
+          return;
+        }
+        markRealBridgeStatus(null);
+        var text = typeof (data && data.contents) === "string" ? data.contents : "";
+        var lines = text ? text.split(/\r?\n/) : [];
+        state.real.activeFile = {
+          projectId: pid,
+          path: (data && data.path) || relPath,
+          name: (data && data.name) || name,
+          type: (data && data.type) || "code",
+          icon: (data && data.icon) || "file-code",
+          code: lines,
+          byteLength: data && data.byteLength != null ? data.byteLength : null,
+          lineCount: (data && data.lineCount) || lines.length,
+          truncated: !!(data && data.truncated),
+          loading: false,
+          error: null
+        };
+        renderOverlay({ skipFocus: true });
+      },
+      function (err) {
+        if (state.demo || (err && err.code === "aborted")) return;
+        if (!state.overlay || state.overlay.type !== "file" || state.overlay.id !== relPath) {
+          return;
+        }
+        markRealBridgeStatus(err);
+        var errKey = "live.files.readError";
+        if (err && err.code === "binary_file") {
+          errKey = "live.files.binary";
+        } else if (err && err.code === "file_too_large") {
+          errKey = "live.files.tooLarge";
+        } else if (isRepairError(err)) {
+          errKey = "connect.error.repair";
+        }
+        if (state.real.activeFile) {
+          state.real.activeFile.loading = false;
+          state.real.activeFile.error = errKey;
+          renderOverlay({ skipFocus: true });
+        }
+      }
+    );
   }
 
   function legacyCopy(text) {
@@ -2976,6 +4158,22 @@
       ? "<dd>" + esc(t("settings.connection.tokenSaved")) + "</dd>"
       : '<dd class="is-unset">' + esc(t("settings.connection.notSet")) + "</dd>";
 
+    var statusRow = "";
+    var versionRow = "";
+    var repairNote = "";
+    if (!isDemo) {
+      var stKey = state.real.status === "repair"
+        ? "settings.connection.statusRepair"
+        : (state.real.status === "offline" ? "settings.connection.statusOffline" : "settings.connection.statusConnected");
+      statusRow = '<div class="kv-row"><dt>' + esc(t("settings.connection.status")) + "</dt><dd>" + esc(t(stKey)) + "</dd></div>";
+      if (state.real.version) {
+        versionRow = '<div class="kv-row"><dt>' + esc(t("settings.connection.version")) + '</dt><dd class="mono" dir="ltr">' + esc(state.real.version) + "</dd></div>";
+      }
+      if (state.real.status === "repair") {
+        repairNote = '<p class="settings-note">' + svgIcon("alert", "icon-xs") + "<span>" + esc(t("settings.connection.repairNote")) + "</span></p>";
+      }
+    }
+
     var connectionCard =
       '<section class="settings-card glass-card">' +
         '<div class="settings-card-head">' +
@@ -2983,10 +4181,13 @@
           "<h2>" + esc(t("settings.connection.title")) + "</h2>" +
         "</div>" +
         '<dl class="kv-list">' +
-          '<div class="kv-row"><dt>' + esc(t("settings.connection.device")) + '</dt><dd class="mono" dir="ltr">' + esc(DEVICE_NAME) + "</dd></div>" +
+          '<div class="kv-row"><dt>' + esc(t("settings.connection.device")) + '</dt><dd class="mono" dir="ltr">' + esc((!isDemo && state.real.device) || DEVICE_NAME) + "</dd></div>" +
+          statusRow +
+          versionRow +
           '<div class="kv-row"><dt>' + esc(t("settings.connection.url")) + "</dt>" + urlValue + "</div>" +
           '<div class="kv-row"><dt>' + esc(t("settings.connection.token")) + "</dt>" + tokenValue + "</div>" +
         "</dl>" +
+        repairNote +
         '<p class="settings-note">' + svgIcon("lock", "icon-xs") + "<span>" + esc(t("settings.connection.note")) + "</span></p>" +
         (isDemo
           ? '<p class="settings-note">' + svgIcon("info", "icon-xs") + "<span>" + esc(t("settings.connection.demoNote")) + "</span></p>"
@@ -3068,13 +4269,20 @@
         "</div>" +
       "</section>";
 
+    var helpBtn =
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="open-help">' +
+        svgIcon("info", "icon-xs") +
+        "<span>" + esc(t("help.openBtn")) + "</span>" +
+      "</button>";
+
     return (
-      renderTabHead("settings.eyebrow", "settings.title", "settings.sub", "") +
+      renderTabHead("settings.eyebrow", "settings.title", "settings.sub", helpBtn) +
       '<div class="settings-grid">' + accountCard + connectionCard + prefsCard + dataCard + "</div>"
     );
   }
 
   function handleForgetConnection() {
+    resetRealState(true);
     removeStore(STORAGE.serverUrl);
     removeStore(STORAGE.pairingToken);
     var urlInput = $("#server-url");
@@ -3388,6 +4596,36 @@
         case "open-file":
           openFileOverlay(actionEl.getAttribute("data-file-id") || "", actionEl);
           break;
+        case "file-dir":
+          if (!state.demo) {
+            state.fileQuery = "";
+            state.fileFilter = "all";
+            loadRealFiles(state.real.activeProjectId, actionEl.getAttribute("data-path") || "", {});
+          }
+          break;
+        case "file-project":
+          if (!state.demo) {
+            state.fileQuery = "";
+            state.fileFilter = "all";
+            loadRealFiles(actionEl.getAttribute("data-project-id") || "", "", {});
+          }
+          break;
+        case "refresh-live":
+          refreshRealActiveTab({ notify: true });
+          break;
+        case "retry-connect":
+          if (state.view === "connecting" && !state.demo) {
+            startConnecting();
+          }
+          break;
+        case "open-help":
+          if (HelpBot && typeof HelpBot.open === "function") {
+            HelpBot.open({
+              opener: actionEl,
+              topic: actionEl.getAttribute("data-help-topic") || ""
+            });
+          }
+          break;
         case "copy-path":
           handleCopyPath(actionEl.getAttribute("data-path") || "");
           break;
@@ -3411,6 +4649,7 @@
           handleInstallApp();
           break;
         case "edit-connection":
+          resetRealState(true);
           enterPicker({ openConnection: true, focus: true, focusConnection: true });
           break;
         case "forget-connection":
@@ -3518,10 +4757,19 @@
 
   function handleDocumentKeydown(event) {
     if (event.key === "Escape" || event.key === "Esc") {
+      if (HelpBot && typeof HelpBot.isOpen === "function" && HelpBot.isOpen()) {
+        event.preventDefault();
+        HelpBot.close();
+        return;
+      }
       if (state.overlay) {
         event.preventDefault();
         closeOverlay();
       }
+      return;
+    }
+    if (event.key === "Tab" && HelpBot && typeof HelpBot.isOpen === "function" && HelpBot.isOpen()) {
+      HelpBot.trapFocus(event);
       return;
     }
     if (event.key === "Tab" && state.overlay) {
